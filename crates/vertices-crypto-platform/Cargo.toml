@@ -1,0 +1,13 @@
+[package]
+name = "vertices-crypto-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Platform-neutral adapters for externally managed cryptographic keys"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+tiny-keccak.workspace = true
+vertices-crypto = { path = "../vertices-crypto" }

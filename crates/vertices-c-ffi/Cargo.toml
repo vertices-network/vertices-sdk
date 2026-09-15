@@ -1,0 +1,14 @@
+[package]
+name = "vertices-c-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Platform-neutral C ABI for allocation-free Vertices protocol primitives"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+vertices-base = { path = "../vertices-base" }
+vertices-core = { path = "../vertices-core" }
+vertices-crypto = { path = "../vertices-crypto" }

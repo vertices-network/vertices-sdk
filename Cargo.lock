@@ -229,6 +229,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vertices-c-ffi"
+version = "0.1.0"
+dependencies = [
+ "vertices-base",
+ "vertices-core",
+ "vertices-crypto",
+]
+
+[[package]]
 name = "vertices-core"
 version = "0.1.0"
 dependencies = [
@@ -242,6 +251,14 @@ version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
  "vertices-core",
+]
+
+[[package]]
+name = "vertices-crypto-platform"
+version = "0.1.0"
+dependencies = [
+ "tiny-keccak",
+ "vertices-crypto",
 ]
 
 [[package]]
