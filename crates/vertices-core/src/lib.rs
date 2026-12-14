@@ -10,6 +10,8 @@
 
 use sha2::{Digest, Sha256};
 
+pub mod merkle;
+
 pub const DOMAIN_SEPARATOR: &[u8] = b"vertices.network/observation/v1";
 pub const ENVELOPE_VERSION_V1: u8 = 1;
 pub const ED25519_SIGNATURE_LEN: usize = 64;

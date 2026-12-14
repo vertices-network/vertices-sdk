@@ -26,6 +26,17 @@ The host requires Nix with flakes enabled. The flake pins and installs Base Foun
 
 `just check` also starts a disposable local Base node, deploys a fresh registry to it, and runs the full device lifecycle: registration, state reads, observation commitment, both key rotations, and revocation. This gives CI a real deploy-and-interact check without spending testnet funds.
 
+## Check the Merkle primitives
+
+The optional `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The v1 envelope and CLI remain unchanged. The accumulator occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves to generate proofs and authenticate the count alongside the root.
+
+Run the host tests and bare-metal checks independently of Base inside `nix develop`. The shell includes the `thumbv8m.main-none-eabi` target.
+
+```sh
+cargo test -p vertices-core
+just core-check
+```
+
 ## Run the reference flow
 
 ```sh
