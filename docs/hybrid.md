@@ -1,0 +1,57 @@
+# Hybrid signing and trusted enrollment
+
+Suite 1 requires **both** strict Ed25519 and pure ML-DSA-65 with an empty context. Both providers receive the same canonical [batch header](batch.md#wire-format) byte slice. The SDK performs no prehash or message transformation. A valid signature authenticates a device statement. Sensor accuracy, sample freshness, secure boot and on-chain publication require separate evidence.
+
+## Run the checks
+
+Inside `nix develop`, run the following commands without a wallet, RPC connection or hardware.
+
+```sh
+cargo test -p vertices-crypto-host --features software
+just hybrid-interop
+just core-check
+```
+
+The [host integration tests](../crates/vertices-crypto-host/tests/hybrid.rs) sign five readings and verify the third using three sibling hashes. They also cover replay of sealed evidence after a restart. The independent check uses OpenSSL 3.5 or later to verify each signature against the exact header and reject an altered header. The simulator and event verifier still use the registry's Ed25519-only singleton suite. They cannot accept hybrid proofs.
+
+## Pin a record
+
+Obtain the record through a separately authenticated provisioning channel. Pin its bytes in locally protected storage. Load and validate pins independently of any evidence supplied by a gateway. Decoding a record only checks its syntax and field constraints. Never enroll a record supplied alongside a proof merely because the proof verifies under it.
+
+`Enrollment` uses the same deterministic CBOR subset as the batch. The record is a ten-element array.
+
+```text
+[b"vertices.network/enrollment", 1, 1, device_id, epoch,
+ first_sequence, last_sequence, status, ed_public, pq_public]
+```
+
+The two integers after the domain are the record format and suite. The device ID is 16 bytes, epoch is u32, the inclusive sequence range is positive u64, and the raw public keys are 32 and 1,952 bytes. The maximum record length is 2,062 bytes. Keep the input buffer alive while using the decoded public keys.
+
+| Status | New signatures | Historical verification |
+|---|---|---|
+| 0 Active | Allowed within range | Allowed within range |
+| 1 Retired | Rejected | Allowed within final range |
+| 2 Revoked | Rejected | Rejected for the entire epoch |
+
+Use `TrustStore::new` with a small local slice of decoded records. Within one device, epochs must be unique, sequence ranges must increase without overlap and only the newest epoch can be active. A gap authorizes no readings. The store recomputes the key set ID from both pinned public keys and authorizes the **entire** signed range, even when only one reading is disclosed.
+
+## Sign and verify
+
+1. Derive `Keys` from the active enrollment using `keys()`. Collect leaves using `Batch` or the host journal. Flush before rotating keys.
+2. Call `SigningBuffer::sign` with the frozen header, active pin and both signing handles. It rejects mismatched signer identities and clears the signature buffers on failure. Only successful calls return borrowed evidence.
+3. Before publication, use `TrustStore::verify_evidence` with a trusted verifier implementation. Encode the evidence and persist it with `Journal::seal`. The journal checks structure and header binding. Its storage API cannot authorize a signature. Retry the stored bytes after transport failure. Re-signing could change the randomized ML-DSA signature.
+4. To verify a reading, call `TrustStore::verify_proof` with proof bytes, the original payload, exact URI bytes and `HostVerifier`. This checks canonical encoding, device and sequence binding, inclusion, enrollment policy, both signatures and both content hashes. Use the returned leaf's device ID to select the application subject. Never fall back to suite 0 on failure.
+
+The following operations require an external authority. The SDK does not implement a remote provisioning service.
+
+- **Enrollment.** An operator or manufacturer authority authenticates the device and proof of possession of both keys, allocates a unique device ID and initial range, and distributes the pin through a channel independent of the observation keys. Protect pin updates against rollback.
+- **Planned rotation.** Finish and acknowledge the old batch. Use a trusted sequence checkpoint to set the final authorized sequence. Retire the old epoch and atomically install the next epoch starting at the checked successor. Retain the old record. Exhaustion of u64 requires a newly enrolled identity.
+- **Compromise and recovery.** Revoke the affected epoch before admitting new readings. The verifier rejects that entire epoch. A separately authorized recovery process must authenticate the replacement keys, reconcile the durable sequence checkpoint, and publish a fresh epoch. Any historical exception needs a separately trusted receipt or log ordering established before compromise. A device timestamp or a claimed sequence alone cannot date a compromise. Fail closed if ordering or pin freshness cannot be established.
+
+## Provider choice and limits
+
+The host crate uses [aws-lc-rs 1.19.0](https://docs.rs/aws-lc-rs/1.19.0/aws_lc_rs/signature/index.html) with `aws-lc-sys 0.47.0` for ML-DSA-65 and `ed25519-dalek 2.2.0` for strict Ed25519 verification. The AWS-LC API supports raw keys, pure signing and caller-supplied output. Its native implementation allocates internally. Default AWS-LC features are disabled and the `non-fips` provider is selected. Host signing handles and reproducible test identities require the `software` feature. ML-DSA signing uses the provider's randomness even for a fixed test identity.
+
+The [NIST cases](../crates/vertices-crypto-host/tests/fixtures/README.md) cover one key generation, one accepted signature and one rejected signature. These checks exercise [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) behavior. They confer no module certification. [AWS-LC](https://github.com/aws/aws-lc) reports formal verification of selected components. We have no independent audit covering this exact build, Rust adapter, protocol or MCU deployment. The Rust wrapper declares `ISC AND (Apache-2.0 OR ISC)`. The native package also includes Apache-2.0, MIT, BSD-3-Clause and other component terms. Preserve the upstream notices on redistribution.
+
+On `thumbv8m.main-none-eabi` with Rust 1.99.1 the caller-owned signing buffer is 3,533 bytes, the batch state is 544 bytes, and decoded proof and enrollment views occupy 680 and 48 bytes respectively. Borrowed wire bytes, public key storage, stack frames and provider scratch memory are additional. These compiler layout sizes are not peak RAM measurements. The device-side interfaces remain allocation-free and exclude AWS-LC. An embedded ML-DSA implementation, physical key isolation, stack high-water measurements and device benchmarks are still outstanding.

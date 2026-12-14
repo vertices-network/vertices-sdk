@@ -1,6 +1,6 @@
 # Vertices SDK
 
-Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the canonical CBOR batch header. The current simulator and Base registry handle one reading per Ed25519 signature. The SDK also encodes multi-reading proofs for the planned hybrid signature suite.
+Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the canonical CBOR batch header. The current simulator and Base registry handle one reading per Ed25519 signature. The Rust SDK signs and verifies multi-reading proofs with [Ed25519 and ML-DSA-65](docs/hybrid.md) using locally pinned device keys.
 
 The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C callers with the new buffer limits. The existing Base contract still records a 32-byte SHA-256 commitment to the singleton proof. Verify the signature locally using the key recorded in the event.
 
@@ -8,7 +8,8 @@ The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C calle
 
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
 - `vertices-spool` stores canonical leaves and sealed evidence in a [recoverable host journal](docs/batch.md#batch-lifecycle-and-host-recovery). It requires a trusted external checkpoint.
-- `vertices-crypto`: hardware-agnostic signing interfaces, with a software signer for local development.
+- `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
+- `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.
 - `VerticesAttestationRegistry`: a Solidity registry for device authorization, contiguous observation sequencing, key rotation, and commitment events.
 - `vertices-sim` and `vertices-verify`: a deterministic reference device and an independent verification CLI.
 
@@ -35,6 +36,8 @@ Run the host tests and bare-metal checks independently of Base inside `nix devel
 
 ```sh
 cargo test -p vertices-core -p vertices-spool
+cargo test -p vertices-crypto-host --features software
+just hybrid-interop
 just core-check
 ```
 

@@ -1,0 +1,19 @@
+[package]
+name = "vertices-crypto-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Host ML-DSA-65 provider and off-device verification for Vertices"
+
+[features]
+default = []
+software = ["vertices-crypto/software"]
+
+[dependencies]
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["non-fips"] }
+vertices-crypto = { path = "../vertices-crypto" }
+ed25519-dalek.workspace = true
+
+[dev-dependencies]
+vertices-core = { path = "../vertices-core" }
+vertices-spool = { path = "../vertices-spool" }
