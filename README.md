@@ -26,13 +26,17 @@ just check
 
 The host requires Nix with flakes enabled. The flake pins and installs Base Foundry (`base-forge`, `base-cast`, and `base-anvil`) alongside Rust and Solidity, so no machine-level Foundry installation is required. On macOS, install Nix using your organization’s approved installer, then restart the terminal before running the commands above.
 
-`just check` also starts a disposable local Base node, deploys a fresh registry to it, and runs the full device lifecycle: registration, state reads, observation commitment, both key rotations, and revocation. This gives CI a real deploy-and-interact check without spending testnet funds.
+`just check` also starts a disposable local Base node, deploys the original single-reading registry to it, and runs the full device lifecycle: registration, state reads, observation commitment, both key rotations, and revocation. This gives CI a real deploy-and-interact check without spending testnet funds.
 
 ## Verify one reading from a batch
 
 Run `just batch-demo` inside `nix develop`. The simulator signs five readings once with each key and exports only the third reading, its metadata URI and an inclusion proof. The verifier checks the proof against a separately pinned test device. No wallet or RPC connection is required. The demo leaves the three files in the printed directory.
 
 See the [offline walkthrough](docs/hybrid.md#offline-selective-disclosure) for multiple disclosures and optional replay protection. Run `just batch-test` to exercise both CLIs and the independent Python reconstruction. CI includes this test in `just check`.
+
+## Check a batch commitment on Base locally
+
+Run `just anchor-test` to send the simulator's calldata to a local Base Forge EVM and compare the emitted event with two independently verified disclosures. The [anchoring diagram and guide](docs/batch-anchor.md) cover the one-way registry cutover, evidence retention and chain reorganizations. This test needs no public deployment, RPC endpoint or wallet.
 
 ## Check the Merkle primitives
 
