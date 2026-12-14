@@ -86,3 +86,9 @@ cargo run -p vertices-verify -- --public-key <event-ed25519-public-key> --canoni
   --event-content-hash <event-content-hash> --event-sequence <event-sequence> \
   --event-timestamp <event-timestamp> --event-signature <event-signature>
 ```
+
+## Provisioning with the edge CLI
+
+For `edge provision`, set `BASE_SEPOLIA_RPC_URL`, `DEPLOYER_KEYSTORE` (an encrypted Foundry keystore path) and `DEPLOYER_PASSWORD_FILE` (a private password file path). Keep both files outside the repository and restrict read access. The CLI ignores `DEPLOYER_PRIVATE_KEY`. The deployment scripts above have separate settings.
+
+For device discovery, supply the 64 hexadecimal digits of the bearer token through `EDGE_PROVISIONING_TOKEN` and run `cargo run -p vertices-edge -- provision --device-url https://DEVICE --ca-cert manufacturer-ca.pem`. This submits a registration transaction on Base Sepolia and spends test ETH.

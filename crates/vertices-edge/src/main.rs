@@ -16,9 +16,9 @@ struct ProvisioningRequest {
 
 fn usage() -> ! {
     eprintln!(
-        "Usage:\n  edge provision (--device-url https://… --token <token> --ca-cert <manufacturer-ca.pem> | \n             --device-id 0x… --ed25519-public-key 0x… --evm-address 0x…) [--registry 0x…]\n\n\
+        "Usage:\n  edge provision (--device-url https://… --ca-cert <manufacturer-ca.pem> | \n             --device-id 0x… --ed25519-public-key 0x… --evm-address 0x…) [--registry 0x…]\n\n\
          The HTTPS form fetches public keys after verifying the device certificate against the manufacturer CA.\n\
-         Requires BASE_SEPOLIA_RPC_URL and DEPLOYER_PRIVATE_KEY."
+         Set EDGE_PROVISIONING_TOKEN for HTTPS. Requires BASE_SEPOLIA_RPC_URL, DEPLOYER_KEYSTORE and DEPLOYER_PASSWORD_FILE."
     );
     std::process::exit(2);
 }
@@ -57,6 +57,20 @@ fn json_string(document: &str, field: &str) -> Result<String, String> {
     Ok(document[start..end].to_owned())
 }
 
+fn subprocess(program: &str) -> Command {
+    let mut command = Command::new(program);
+    for name in [
+        "DEPLOYER_PRIVATE_KEY",
+        "EDGE_PROVISIONING_TOKEN",
+        "BASE_SEPOLIA_RPC_URL",
+        "DEPLOYER_KEYSTORE",
+        "DEPLOYER_PASSWORD_FILE",
+    ] {
+        command.env_remove(name);
+    }
+    command
+}
+
 fn fetch_identity(
     device_url: &str,
     token: &str,
@@ -66,24 +80,34 @@ fn fetch_identity(
         return Err("--device-url must use https://".to_owned());
     }
     if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err("--token must be a 32-byte hexadecimal value".to_owned());
+        return Err("EDGE_PROVISIONING_TOKEN must be a 32-byte hexadecimal value".to_owned());
     }
     let endpoint = format!("{}/v1/identity", device_url.trim_end_matches('/'));
-    let mut child = Command::new("curl")
-        .args(["--config", "-"])
+    let mut child = subprocess("curl")
+        .args([
+            "--disable",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--globoff",
+            "--cacert",
+            ca_cert,
+            "--header",
+            "@-",
+            "--url",
+            &endpoint,
+        ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("could not execute curl: {error}"))?;
-    let config = format!(
-        "fail\nsilent\nshow-error\ncacert = \"{ca_cert}\"\nheader = \"Authorization: Bearer {token}\"\nurl = \"{endpoint}\"\n"
-    );
+    let header = format!("Authorization: Bearer {token}\n");
     child
         .stdin
         .take()
-        .ok_or_else(|| "could not open curl configuration input".to_owned())?
-        .write_all(config.as_bytes())
+        .ok_or_else(|| "could not open curl header input".to_owned())?
+        .write_all(header.as_bytes())
         .map_err(|error| format!("could not configure curl: {error}"))?;
     let output = child
         .wait_with_output()
@@ -118,7 +142,6 @@ fn parse_request() -> Result<ProvisioningRequest, String> {
     let mut evm_address = None;
     let mut registry = None;
     let mut device_url = None;
-    let mut token = None;
     let mut ca_cert = None;
     while let Some(flag) = arguments.next() {
         match flag.as_str() {
@@ -128,7 +151,7 @@ fn parse_request() -> Result<ProvisioningRequest, String> {
             }
             "--evm-address" => evm_address = Some(option_value(&mut arguments, &flag)?),
             "--device-url" => device_url = Some(option_value(&mut arguments, &flag)?),
-            "--token" => token = Some(option_value(&mut arguments, &flag)?),
+            "--token" => return Err("set EDGE_PROVISIONING_TOKEN instead of --token".to_owned()),
             "--ca-cert" => ca_cert = Some(option_value(&mut arguments, &flag)?),
             "--registry" => registry = Some(option_value(&mut arguments, &flag)?),
             _ => return Err(format!("unknown option: {flag}")),
@@ -140,19 +163,16 @@ fn parse_request() -> Result<ProvisioningRequest, String> {
                 "--device-url cannot be combined with explicit device public keys".to_owned(),
             );
         }
-        let token = token
-            .or_else(|| env::var("EDGE_PROVISIONING_TOKEN").ok())
-            .ok_or_else(|| {
-                "--token or EDGE_PROVISIONING_TOKEN is required with --device-url".to_owned()
-            })?;
+        let token = environment("EDGE_PROVISIONING_TOKEN")?;
         let ca_cert =
             ca_cert.ok_or_else(|| "--ca-cert is required with --device-url".to_owned())?;
         let mut request = fetch_identity(&url, &token, &ca_cert)?;
         request.registry = registry.unwrap_or_else(|| DEFAULT_REGISTRY.to_owned());
+        hexadecimal(&request.registry, 20, "registry address")?;
         return Ok(request);
     }
-    if token.is_some() || ca_cert.is_some() {
-        return Err("--token and --ca-cert require --device-url".to_owned());
+    if ca_cert.is_some() {
+        return Err("--ca-cert requires --device-url".to_owned());
     }
     let request = ProvisioningRequest {
         device_id: device_id.ok_or_else(|| "--device-id is required".to_owned())?,
@@ -172,8 +192,9 @@ fn environment(name: &str) -> Result<String, String> {
     env::var(name).map_err(|_| format!("{name} must be set"))
 }
 
-fn base_cast(arguments: &[&str]) -> Result<String, String> {
-    let output = Command::new("base-cast")
+fn base_cast(rpc_url: &str, arguments: &[&str]) -> Result<String, String> {
+    let output = subprocess("base-cast")
+        .env("ETH_RPC_URL", rpc_url)
         .args(arguments)
         .output()
         .map_err(|error| format!("could not execute base-cast: {error}"))?;
@@ -185,21 +206,26 @@ fn base_cast(arguments: &[&str]) -> Result<String, String> {
 
 fn provision(request: ProvisioningRequest) -> Result<(), String> {
     let rpc_url = environment("BASE_SEPOLIA_RPC_URL")?;
-    let private_key = environment("DEPLOYER_PRIVATE_KEY")?;
-    let chain_id = base_cast(&["chain-id", "--rpc-url", &rpc_url])?;
+    let keystore = environment("DEPLOYER_KEYSTORE")?;
+    let password_file = environment("DEPLOYER_PASSWORD_FILE")?;
+    let chain_id = base_cast(&rpc_url, &["chain-id"])?;
     if chain_id != BASE_SEPOLIA_CHAIN_ID {
         return Err(format!(
             "RPC chain ID is {chain_id}; expected Base Sepolia ({BASE_SEPOLIA_CHAIN_ID})"
         ));
     }
-    let owner = base_cast(&["wallet", "address", "--private-key", &private_key])?;
-    let contract_owner = base_cast(&[
-        "call",
-        &request.registry,
-        "owner()(address)",
-        "--rpc-url",
+    let owner = base_cast(
         &rpc_url,
-    ])?;
+        &[
+            "wallet",
+            "address",
+            "--keystore",
+            &keystore,
+            "--password-file",
+            &password_file,
+        ],
+    )?;
+    let contract_owner = base_cast(&rpc_url, &["call", &request.registry, "owner()(address)"])?;
     if !contract_owner.eq_ignore_ascii_case(&owner) {
         return Err(format!(
             "wallet {owner} is not the registry owner ({contract_owner})"
@@ -209,19 +235,22 @@ fn provision(request: ProvisioningRequest) -> Result<(), String> {
         "registering device {} to {}",
         request.device_id, request.registry
     );
-    let receipt = base_cast(&[
-        "send",
-        &request.registry,
-        "registerDevice(bytes16,bytes32,address)",
-        &request.device_id,
-        &request.ed25519_public_key,
-        &request.evm_address,
-        "--rpc-url",
+    let receipt = base_cast(
         &rpc_url,
-        "--private-key",
-        &private_key,
-        "--json",
-    ])?;
+        &[
+            "send",
+            &request.registry,
+            "registerDevice(bytes16,bytes32,address)",
+            &request.device_id,
+            &request.ed25519_public_key,
+            &request.evm_address,
+            "--keystore",
+            &keystore,
+            "--password-file",
+            &password_file,
+            "--json",
+        ],
+    )?;
     println!("{receipt}");
     Ok(())
 }
