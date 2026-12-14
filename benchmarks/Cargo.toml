@@ -1,0 +1,31 @@
+[package]
+name = "vertices-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "bench-host"
+path = "src/host.rs"
+required-features = ["portable"]
+
+[features]
+portable = ["dep:cc", "dep:ed25519-dalek", "dep:tiny-keccak", "vertices-crypto/software"]
+
+[dependencies]
+vertices-core = { path = "../crates/vertices-core" }
+vertices-crypto = { path = "../crates/vertices-crypto" }
+ed25519-dalek = { workspace = true, optional = true }
+tiny-keccak = { workspace = true, features = ["shake"], optional = true }
+
+[build-dependencies]
+cc = { version = "1.11.2", optional = true }
+
+[target.'cfg(not(target_os = "none"))'.dependencies]
+vertices-crypto-host = { path = "../crates/vertices-crypto-host" }
+vertices-spool = { path = "../crates/vertices-spool" }

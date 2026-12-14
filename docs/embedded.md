@@ -1,0 +1,76 @@
+# Embedded feasibility
+
+**Decision for the ESP32-C6-Pico** — continue with the prototype. Both images link and the RV32 code signs and verifies all four batch sizes in emulation. The remaining decision depends on physical measurements with the intended radio, power supply, storage and key protection. Keep the release scope at offline device-statement verification.
+
+## Memory and execution
+
+The [Waveshare ESP32-C6-Pico](https://docs.waveshare.com/ESP32-C6-Pico) has 512 KiB of high-performance SRAM and 4 MiB of flash. The benchmark configures the CPU for 160 MHz and reserves 64 KiB for the FreeRTOS main task. The benchmark excludes Wi-Fi, TLS, a persistent MCU spool and external key transport.
+
+| Measurement | Result | Scope |
+| --- | ---: | --- |
+| Normal application binary | 255,024 B | ESP-IDF build, excluding bootloader and partition table |
+| RAM-only binary | 224,896 B | Three RAM segments validated with esptool |
+| RAM build ELF text + data + BSS | 228,880 B | Static footprint before task stacks and runtime allocation |
+| Stack watermark | 35,912 B | QEMU RV32 virt, 36 sign/verify cycles, 64 KiB painted stack |
+| Physical peak stack, minimum free heap and latency | Pending | Capture on the board |
+| Energy per batch | Pending | External voltage/current trace required |
+| Cortex-M33 | Static library compiled | No STM32U5 board run |
+
+The QEMU run uses the same RISC-V Rust library and C arithmetic as the C6 build. It checks all four evidence sizes with reproducible test randomness. It omits ESP-IDF, FreeRTOS, interrupts, peripherals and real entropy. Its stack watermark is an observed value, not a worst-case bound. The portable crypto path uses fixed buffers. FreeRTOS, logging and the heap instrumentation have separate runtime costs.
+
+The sample build used ESP-IDF 6.1, Espressif GCC 15.2.0, Rust 1.98.1 for RV32, QEMU 8.1.1 and Rust 1.99.1 on the host. The flake selects Rust 1.99.1 for both targets. Compiler and IDF changes may alter the numbers. The Cortex-M33 compile used Clang with Arm GNU 11.3 headers and LLVM ar.
+
+## Reproduce the measurements
+
+Run `just bench-host` in the SDK development shell. It exercises the portable implementation, checks signatures with the host provider, tests a software SE050 response and measures a real host journal. The test-only software keys are public.
+
+For the C6, activate ESP-IDF 6.1 in a shell with Rust's `riscv32imac-unknown-none-elf` target, Cargo, jq and just. The flake supplies the Rust target. The Espressif environment supplies the C compiler, Python environment, pyserial and esptool.
+
+```sh
+just bench-c6           # Build the RAM image
+just bench-c6-size      # Build the ordinary app for size comparison
+just bench-rv32         # Optional, requires qemu-system-riscv32
+```
+
+All three commands leave the board untouched. For a Cortex-M33 library build, use `just bench-m33` with `thumbv8m.main-none-eabi` and an Arm embedded C compiler.
+
+### Capture a physical run
+
+Select the board's Espressif USB serial/JTAG port. The following command **resets the running application** and uses [esptool load-ram](https://docs.espressif.com/projects/esptool/en/latest/esp32c6/esptool/advanced-commands.html#load-a-binary-to-ram-load-ram). It never writes flash. A board that restricts ROM downloads may reject the image. Keep the existing security configuration.
+
+```sh
+python scripts/run-c6-bench.py --port /dev/cu.usbmodem14401
+python scripts/run-c6-bench.py --file target/bench-c6-ram/capture.csv
+```
+
+The firmware repeats the benchmark so the monitor can attach after the download. The script captures one complete round and prints medians, the slowest observed sign, the main task's high-water mark and free heap before and during the run. Press Reset afterward to resume the installed firmware. A failed signature check or incomplete round invalidates the run.
+
+For energy, capture the whole board supply with an external instrument. Isolate a single operating window on the trace and export `time_us,voltage_v,current_ma` in chronological order. Run `python3 scripts/run-c6-bench.py --energy window.csv`. The trapezoidal integral includes idle power. Record the measurement point, window boundaries and radio state. Do not infer energy from CPU frequency or host timing.
+
+## Batch size tradeoff
+
+Each sample uses the [same test enrollment](../tests/fixtures/device.cbor), a fixed payload and URI, sequences starting at 1 and ten simulated readings per second. Nine runs per count include randomized ML-DSA signing. The table shows one **Apple Silicon host run** in release mode. Host timings cannot predict board latency.
+
+| Readings | Build µs | Sign µs | Verify µs | Evidence B | Journal B | Upload B | B/reading | One proof B |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 557 | 130 | 3,527 | 3,784 | 3,675 | 3,675.00 | 3,680 |
+| 5 | 6 | 403 | 129 | 3,527 | 4,596 | 4,267 | 853.40 | 3,730–3,830 |
+| 64 | 79 | 495 | 127 | 3,528 | 16,615 | 13,041 | 203.77 | 3,981–3,983 |
+| 256 | 315 | 446 | 127 | 3,529 | 55,785 | 41,651 | 162.70 | 4,082–4,085 |
+
+- Build covers sample hashing, Merkle accumulation and flush. Sign includes authorization and both signatures. Verify covers trust checks and both signatures. Key generation, random input acquisition, evidence encoding, journal I/O and selective proofs are outside those timers. ML-DSA rejection sampling introduces timing variation.
+- Upload sums the canonical leaves plus one canonical evidence array. This byte budget excludes the original payloads, URI strings, transport framing and any Base transaction. The journal includes record framing, key metadata, sealed evidence and acknowledgement. Retain the leaves to generate future disclosures.
+- The verifier checks a proof at every index. A self-contained proof repeats the signatures. A five-reading proof for index 4 is smaller than one for index 2 because its Merkle path is shorter.
+- At 1 Hz with the default 60-second deadline, start by closing around 60 readings. Larger batches require a faster sample rate or a longer deadline. A 256-reading batch saves another 41 bytes per reading over 64 at the cost of more retention and delay.
+
+## Key handling and release gates
+
+The [benchmark](../benchmarks/) compiles only the portable mldsa-native C sources bundled with the locked aws-lc-sys dependency. It selects serial SHAKE and reduced-RAM arithmetic, uses tiny-keccak for SHAKE and ed25519-dalek for the software baseline. The host checks both signatures through `HostVerifier`. The two ML-DSA paths share upstream code. Keep the separate OpenSSL interoperability test. This benchmark configuration is unaudited and intended only for public fixtures. The board uses `esp_fill_random` with the radio off for test variability. Production entropy must be evaluated separately.
+
+The [SE050 adapter](../crates/vertices-crypto/src/se050.rs) implements raw EdDSASign for an already provisioned object using [NXP AN12413](https://www.nxp.com/docs/en/application-note/AN12413.pdf), sections 4.10.1.2 and 7.1. Check the [part configuration](https://www.nxp.com/docs/en/application-note/AN12436.pdf) for Ed25519 support. The adapter sends the exact header and reverses the two raw signature components separately. A middleware layer that already normalizes signatures must skip this conversion.
+
+The host exercises that adapter with a simulated applet and real portable ML-DSA. A physical port must implement the selected applet session, secure messaging, authenticated provisioning and T=1 transport. Check the maximum header length, byte order, pin binding, access policy and rejection of an unauthorized host on the actual device. The board baseline uses software Ed25519. The test setup never provisions a secure element.
+
+Even with SE050-backed Ed25519, MCU software can access the ML-DSA seed, expanded secret key and intermediate buffers. A compromised MCU may also invoke an authorized Ed25519 signing session. Evaluate isolated ML-DSA separately. Require on-chip generation, a demonstrably non-exportable key, signing the full canonical message with the correct context, a usable host API and measured throughput.
+
+Before a production decision, repeat measurements with the intended radio and storage enabled, test restart and rollback recovery, verify secure boot and signed updates, and obtain an independent protocol and implementation review. Hybrid TLS and chain settlement require separate validation. A valid signature authenticates a device statement and cannot establish sensor accuracy.
