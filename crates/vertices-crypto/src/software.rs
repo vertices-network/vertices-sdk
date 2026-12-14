@@ -2,7 +2,8 @@ use super::*;
 use ed25519_dalek::{Signature, SigningKey, VerifyingKey};
 use ed25519_dalek::{Signer, Verifier};
 
-/// Test-only signer. Never enable this feature in device firmware.
+/// Software signer for desktop simulation and tests. Firmware should use a
+/// platform signer that keeps key material behind its hardware boundary.
 pub struct SoftwareEd25519Signer(SigningKey);
 impl SoftwareEd25519Signer {
     pub fn from_seed(seed: [u8; 32]) -> Self {
