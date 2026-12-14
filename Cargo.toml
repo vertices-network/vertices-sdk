@@ -7,6 +7,7 @@ members = [
   "crates/vertices-base",
   "crates/vertices-sim",
   "crates/vertices-verify",
+  "crates/vertices-edge",
 ]
 resolver = "2"
 
