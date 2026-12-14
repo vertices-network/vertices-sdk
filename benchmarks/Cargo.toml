@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-build = "build.rs"
 
 [lib]
 crate-type = ["rlib", "staticlib"]
@@ -15,17 +14,13 @@ path = "src/host.rs"
 required-features = ["portable"]
 
 [features]
-compare = ["portable"]
-portable = ["dep:cc", "dep:ed25519-dalek", "dep:tiny-keccak", "vertices-crypto/software"]
+compare = ["portable", "vertices-crypto-portable/full-ram"]
+portable = ["dep:vertices-crypto-portable", "vertices-crypto/software"]
 
 [dependencies]
 vertices-core = { path = "../crates/vertices-core" }
 vertices-crypto = { path = "../crates/vertices-crypto" }
-ed25519-dalek = { workspace = true, optional = true }
-tiny-keccak = { workspace = true, features = ["shake"], optional = true }
-
-[build-dependencies]
-cc = { version = "1.11.2", optional = true }
+vertices-crypto-portable = { path = "../crates/vertices-crypto-portable", optional = true }
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 vertices-crypto-host = { path = "../crates/vertices-crypto-host" }

@@ -1,4 +1,4 @@
-// Test-only portable build of mldsa-native from the locked aws-lc-sys source.
+// Portable build of mldsa-native from the locked aws-lc-sys source.
 #pragma once
 #define MLD_CONFIG_PARAMETER_SET 65
 #define MLD_CONFIG_FIPS202_CUSTOM_HEADER "shake.h"

@@ -1,8 +1,5 @@
 #![cfg_attr(target_os = "none", no_std)]
 
-#[cfg(feature = "portable")]
-mod portable;
-
 #[cfg(target_os = "none")]
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo<'_>) -> ! {

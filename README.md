@@ -9,6 +9,7 @@ The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C calle
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
 - `vertices-spool` stores canonical leaves and sealed evidence in a [recoverable host journal](docs/batch.md#batch-lifecycle-and-host-recovery). It requires a trusted external checkpoint.
 - `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
+- `vertices-crypto-portable` provides an experimental `no_std` ML-DSA-65 signer and hybrid verifier with [selectable RAM usage](docs/embedded.md#select-an-sdk-memory-mode).
 - `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.
 - `VerticesAttestationRegistry`: a Solidity registry for device authorization, contiguous observation sequencing, key rotation, and commitment events.
 - `vertices-sim` and `vertices-verify`: a reference device and an independent verification CLI.
@@ -39,6 +40,8 @@ See the [offline walkthrough](docs/hybrid.md#offline-selective-disclosure) for m
 Run `just anchor-test` to send the simulator's calldata to a local Base Forge EVM and compare the emitted event with two independently verified disclosures. The [anchoring diagram and guide](docs/batch-anchor.md) cover the one-way registry cutover, evidence retention and chain reorganizations. This test needs no public deployment, RPC endpoint or wallet.
 
 ## Evaluate embedded targets
+
+The portable SDK defaults to reduced RAM. [Build full-only or enable runtime switching](docs/embedded.md#select-an-sdk-memory-mode) when the signing task has enough stack. Run `just portable-test` to test all three builds.
 
 Run `just bench-host` for hybrid timing, storage and disclosure sizes. See the [ESP32-C6-Pico measurements](docs/embedded.md#esp32-c6-pico-measurements) for on-board latency and memory use, the RAM-only benchmark, RV32 emulation, Cortex-M33 build and experimental SE050 adapter.
 
