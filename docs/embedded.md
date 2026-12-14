@@ -1,6 +1,27 @@
 # Embedded feasibility
 
-**Decision for the ESP32-C6-Pico** — continue with the prototype. Both images link and the RV32 code signs and verifies all four batch sizes in emulation. The remaining decision depends on physical measurements with the intended radio, power supply, storage and key protection. Keep the release scope at offline device-statement verification.
+**Keep the ESP32-C6-Pico for the prototype.** The board completed all 36 hybrid signing and verification cycles at 160 MHz. For a 1 Hz sensor, keep the 60-second flush deadline and run signing separately from sampling. The slowest observed signature took 669 ms. The next test should include the radio and persistent storage.
+
+## ESP32-C6-Pico measurements
+
+The [raw capture](../benchmarks/results/esp32-c6-pico-160mhz.csv) contains nine samples per batch size from one RAM-only run on 14 December 2026. Both Ed25519 and ML-DSA-65 ran in software. Each cycle built a fresh batch, signed one header and verified both signatures against the pinned enrollment.
+
+| Readings | Build ms | Sign ms | Verify ms | Total ms | Total per reading ms | Slowest sign ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.439 | 109.157 | 61.040 | 170.635 | 170.635 | 602.345 |
+| 5 | 2.601 | 217.037 | 61.063 | 280.701 | 56.140 | 547.877 |
+| 64 | 34.533 | 191.973 | 61.243 | 287.748 | 4.496 | 669.238 |
+| 256 | 138.463 | 69.951 | 61.051 | 269.466 | 1.053 | 255.681 |
+
+Build, sign and verify are medians. Total is the median of the three timed phases summed **within each sample**. Dividing by the reading count gives the amortized cost. Collection time, I/O and network transmission are excluded. The benchmark simulates 10 Hz timestamps without waiting between readings.
+
+Across all 36 cycles, verification stayed between 61.039 and 61.250 ms. Signing ranged from 69.943 to 669.238 ms, with a median of 146.029 ms. Randomized ML-DSA signing can require several attempts. Nine samples per group cannot establish a worst case or show that a larger batch signs faster. At 10 Hz, the longest observed sign spans almost seven sample periods. Keep acquiring readings while the previous header is being signed.
+
+Replay the recorded round without a board.
+
+```sh
+python3 scripts/run-c6-bench.py --file benchmarks/results/esp32-c6-pico-160mhz.csv
+```
 
 ## Memory and execution
 
@@ -12,9 +33,12 @@ The [Waveshare ESP32-C6-Pico](https://docs.waveshare.com/ESP32-C6-Pico) has 512 
 | RAM-only binary | 224,896 B | Three RAM segments validated with esptool |
 | RAM build ELF text + data + BSS | 228,880 B | Static footprint before task stacks and runtime allocation |
 | Stack watermark | 35,912 B | QEMU RV32 virt, 36 sign/verify cycles, 64 KiB painted stack |
-| Physical peak stack, minimum free heap and latency | Pending | Capture on the board |
+| C6 main task peak stack | 35,620 B | 54.4% of 65,536 B, with 29,916 B unused |
+| C6 minimum free heap | 234,020 B | Same as at the start of the monitored round |
 | Energy per batch | Pending | External voltage/current trace required |
 | Cortex-M33 | Static library compiled | No STM32U5 board run |
+
+The board used 292 B less stack than the QEMU run. Keep the 64 KiB reservation until measurements include the rest of the application. Equal starting and minimum free heap readings show no observed drop during this round. They do not measure startup allocations.
 
 The QEMU run uses the same RISC-V Rust library and C arithmetic as the C6 build. It checks all four evidence sizes with reproducible test randomness. It omits ESP-IDF, FreeRTOS, interrupts, peripherals and real entropy. Its stack watermark is an observed value, not a worst-case bound. The portable crypto path uses fixed buffers. FreeRTOS, logging and the heap instrumentation have separate runtime costs.
 
@@ -43,7 +67,7 @@ python scripts/run-c6-bench.py --port /dev/cu.usbmodem14401
 python scripts/run-c6-bench.py --file target/bench-c6-ram/capture.csv
 ```
 
-Live progress goes to stderr. Each sample shows the elapsed time, sample number, batch size, build/sign/verify times and evidence size. During quiet periods the runner reports its current stage every five seconds. The 180-second capture timeout starts after the upload, once the port opens.
+Live progress goes to stderr. Each sample shows the elapsed time, sample number, batch size, build/sign/verify times and evidence size. During quiet periods the runner reports its current stage every five seconds. The 180-second capture timeout starts when the RAM upload finishes and the runner begins listening.
 
 The runner keeps the same USB serial connection open from the ROM upload through capture. Two `TG0_WDT_HPSYS` resets with `SPI_FAST_FLASH_BOOT` in five seconds stop capture early. Power-cycle the board with BOOT released. Check that the installed firmware starts normally before retrying `--port`. A reset loses the RAM application. If the board loops on a cold boot with no monitor running, investigate flash boot separately.
 
