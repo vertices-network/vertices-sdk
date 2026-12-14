@@ -17,7 +17,7 @@ pragma solidity ^0.8.33;
 ///         - The EVM sender check (`msg.sender == device.evmAddress`) acts as on-chain authorization proof.
 ///
 ///      3. Strict Sequence Monotonicity:
-///         - `sequence` numbers must strictly increase (`sequence > lastSequence`) per device.
+///         - `sequence` numbers must be contiguous (`sequence == lastSequence + 1`) per device.
 ///         - This prevents replay attacks and guarantees linear ordering of observation commitments.
 ///
 ///      4. Centralized Identity Management:
@@ -36,6 +36,9 @@ contract VerticesAttestationRegistry {
 
     /// @notice Thrown when operating on a device ID that does not exist in the registry.
     error UnknownDevice();
+
+    /// @notice Revocation permanently closes the device to rotations and publication.
+    error RevokedDevice();
 
     /// @notice Thrown when a zero-address (`address(0)`) is supplied where a valid EVM address is required.
     error InvalidAddress();
@@ -154,7 +157,7 @@ contract VerticesAttestationRegistry {
     /// @param newEvmAddress The new EVM address authorized to submit commitments.
     function rotateEvmAddress(bytes16 deviceId, address newEvmAddress) external {
         if (msg.sender != owner) revert Unauthorized();
-        Device storage device = _registeredDevice(deviceId);
+        Device storage device = _activeDevice(deviceId);
         if (newEvmAddress == address(0)) revert InvalidAddress();
         device.evmAddress = newEvmAddress;
         emit EvmAddressRotated(deviceId, newEvmAddress);
@@ -166,7 +169,8 @@ contract VerticesAttestationRegistry {
     /// @param newEd25519PublicKey The new 32-byte Ed25519 public key.
     function rotateEd25519Key(bytes16 deviceId, bytes32 newEd25519PublicKey) external {
         if (msg.sender != owner) revert Unauthorized();
-        Device storage device = _registeredDevice(deviceId);
+        Device storage device = _activeDevice(deviceId);
+        _requireObservationMode(deviceId);
         if (device.lastSequence == type(uint64).max) revert SequenceExhausted();
         bytes32 previousEd25519PublicKey = device.ed25519PublicKey;
         uint64 activationSequence = device.lastSequence + 1;
@@ -207,6 +211,7 @@ contract VerticesAttestationRegistry {
         bytes calldata ed25519Signature
     ) external {
         Device storage device = _authorizedDevice(deviceId);
+        _requireObservationMode(deviceId);
         if (device.lastSequence == type(uint64).max || sequence != device.lastSequence + 1) {
             revert InvalidSequence(device.lastSequence, sequence);
         }
@@ -237,9 +242,17 @@ contract VerticesAttestationRegistry {
     /// @notice Internal helper verifying that a device is registered AND `msg.sender` is its authorized EVM address.
     /// @param deviceId Unique identifier of the device.
     /// @return device Storage pointer to the `Device` record.
-    function _authorizedDevice(bytes16 deviceId) private view returns (Device storage device) {
-        device = _registeredDevice(deviceId);
+    function _authorizedDevice(bytes16 deviceId) internal view returns (Device storage device) {
+        device = _activeDevice(deviceId);
         if (msg.sender != device.evmAddress) revert Unauthorized();
+    }
+
+    /// @dev A successor registry can close the singleton path at a sequence boundary.
+    function _requireObservationMode(bytes16) internal view virtual {}
+
+    function _activeDevice(bytes16 deviceId) internal view returns (Device storage device) {
+        device = _registeredDevice(deviceId);
+        if (device.evmAddress == address(0)) revert RevokedDevice();
     }
 
     /// @notice Internal helper verifying that a device exists in the registry.
