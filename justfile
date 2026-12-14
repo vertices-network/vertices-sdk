@@ -14,9 +14,9 @@ core-check:
     cargo check -p vertices-core --no-default-features
     cargo check -p vertices-core --no-default-features --target thumbv8m.main-none-eabi
 
-# Run Solidity contract tests.
+# Use the compiler supplied by the development shell, without network lookups.
 contract-test:
-    base-forge test --root contracts
+    base-forge test --root contracts --offline --use "$(command -v solc)"
 
 # Deploy and exercise every public registry call against a local Base-compatible node.
 contract-smoke:
