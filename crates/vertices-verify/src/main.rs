@@ -1,3 +1,5 @@
+mod batch;
+
 use ed25519_dalek::{Signature, VerifyingKey};
 use std::collections::BTreeMap;
 use vertices_core::{MAX_SIGNING_BYTES, SignedObservation, sha384};
@@ -107,7 +109,12 @@ fn verify(arguments: Arguments) -> Result<(), String> {
 }
 
 fn main() {
-    if let Err(error) = parse_arguments().and_then(verify) {
+    let result = if std::env::args().nth(1).as_deref() == Some("batch") {
+        batch::run(std::env::args().skip(2))
+    } else {
+        parse_arguments().and_then(verify)
+    };
+    if let Err(error) = result {
         eprintln!("verification failed: {error}");
         std::process::exit(1);
     }

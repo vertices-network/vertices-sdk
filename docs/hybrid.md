@@ -12,7 +12,41 @@ just hybrid-interop
 just core-check
 ```
 
-The [host integration tests](../crates/vertices-crypto-host/tests/hybrid.rs) sign five readings and verify the third using three sibling hashes. They also cover replay of sealed evidence after a restart. The independent check uses OpenSSL 3.5 or later to verify each signature against the exact header and reject an altered header. The simulator and event verifier still use the registry's Ed25519-only singleton suite. They cannot accept hybrid proofs.
+The [host integration tests](../crates/vertices-crypto-host/tests/hybrid.rs) sign five readings and verify the third using three sibling hashes. They also cover replay of sealed evidence after a restart. The independent check uses OpenSSL 3.5 or later to verify each signature against the exact header and reject an altered header. The original single-reading commands require suite 0. Both `batch` commands require suite 1.
+
+## Offline selective disclosure
+
+Run `just batch-demo` for one proof. To disclose two readings from the same five-reading batch, use a fresh output directory and zero-based indices. The first index goes directly under the output directory. Each additional index gets its own subdirectory.
+
+```sh
+cargo run -p vertices-sim -- batch --count 5 --index 2 --index 4 --out target/demo
+
+verify_reading() {
+    dir="$1"
+    shift
+    cargo run -p vertices-verify -- batch \
+        --proof "$dir/proof.cbor" --trust tests/fixtures/device.cbor \
+        --payload "$dir/payload.bin" --metadata-uri-file "$dir/uri.bin" "$@"
+}
+
+verify_reading target/demo
+verify_reading target/demo --ingest target/demo/ledger
+verify_reading target/demo/index-4 --ingest target/demo/ledger
+```
+
+The third reading has sequence 3 and a 3,830-byte proof with three sibling hashes. The fifth needs only one sibling. Each proof includes the signed header. Keep the payload and URI files byte-exact, including any final newline. The verifier never fetches the URI. It reports `anchor: unchecked (offline)`. Neither signature establishes sensor accuracy or when the reading was captured.
+
+The [fixture generator](../tests/demo_pin.py) derives the public keys independently using OpenSSL. Run `python3 -B tests/demo_pin.py` to regenerate the test enrollment. The two simulator seeds are public, so anyone can sign for this identity. The ML-DSA signature can change between runs. Keep this identity out of production trust stores.
+
+### Historical checks and ingestion
+
+Without `--ingest`, the verifier checks historical evidence and leaves no state. It accepts repeated proofs within the pinned epoch's policy. With `--ingest FILE`, it additionally requires an active epoch and tracks one device per ledger.
+
+- Use a new path for the first batch. Its range must start at the pin's first sequence. The first verified reading reserves the whole signed range, even if other readings remain undisclosed.
+- Submit each index once. Further readings from the same authenticated header are allowed even after newer batches arrive. Repeating an index fails, including after re-signing the header.
+- New ranges must be contiguous. To continue the example, simulate another batch with `--first-sequence 6` and a new output directory. Gaps, overlaps and conflicting headers fail.
+
+The demo locks and scans the append-only file on each admission. A digest chain detects damaged records. Protect the file and pin against replacement, deletion and rollback. Restoring an old ledger can make a replay look new. This check establishes sequence continuity relative to local history, not wall-clock freshness.
 
 ## Pin a record
 

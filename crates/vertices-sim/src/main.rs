@@ -1,8 +1,18 @@
+mod batch;
+
 use vertices_core::{MAX_ENVELOPE_BYTES, MAX_SIGNING_BYTES, ObservationBuilder, PayloadCodec};
 use vertices_crypto::software::SoftwareEd25519Signer;
 use vertices_crypto::{Ed25519Signer, sign_observation};
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("batch") {
+        if let Err(error) = batch::run(std::env::args().skip(2)) {
+            eprintln!("simulation failed: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     // A deterministic desktop identity is intentional: it makes protocol
     // vectors repeatable. Real devices receive hardware-backed keys.
     let signer = SoftwareEd25519Signer::from_seed([0x42; 32]);

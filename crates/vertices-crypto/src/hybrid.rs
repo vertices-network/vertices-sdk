@@ -172,6 +172,19 @@ impl<'a> TrustStore<'a> {
         uri: &[u8],
         verifier: &impl Verifier,
     ) -> Result<vertices_core::batch::Leaf, Error> {
+        Ok(*self
+            .authenticate_proof(bytes, payload, uri, verifier)?
+            .leaf())
+    }
+
+    /// Retain the authenticated header and index for ingestion decisions.
+    pub fn authenticate_proof<'p>(
+        &self,
+        bytes: &'p [u8],
+        payload: &[u8],
+        uri: &[u8],
+        verifier: &impl Verifier,
+    ) -> Result<Proof<'p>, Error> {
         let proof = Proof::decode(bytes, Suite::Hybrid)?;
         self.verify_evidence(proof.evidence(), verifier)?;
         let leaf = proof.leaf();
@@ -181,7 +194,7 @@ impl<'a> TrustStore<'a> {
         {
             return Err(Error::ContentMismatch);
         }
-        Ok(*leaf)
+        Ok(proof)
     }
 }
 

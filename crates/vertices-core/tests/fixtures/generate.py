@@ -31,10 +31,11 @@ def root(leaves):
     return digest(b'\x01' + root(leaves[:split]) + root(leaves[split:]))
 
 
-device = bytes(range(16))
-keys = digest(encode([b'vertices.network/keys', 1, b'\x11' * 32, b'\x22' * 1952]))
-leaves = [encode([b'vertices.network/leaf', device, i + 1, 1725000000 + i,
-                  1, 1, digest(bytes([i])), digest(b'ipfs://batch')]) for i in range(256)]
-for n in (1, 5, 256):
-    header = encode([b'vertices.network/batch', 1, 1, device, 7, keys, 1, n, root(leaves[:n])])
-    Path(__file__).with_name(f'{n}.hex').write_text(leaves[n-1].hex() + '\n' + header.hex() + '\n')
+if __name__ == "__main__":
+    device = bytes(range(16))
+    keys = digest(encode([b'vertices.network/keys', 1, b'\x11' * 32, b'\x22' * 1952]))
+    leaves = [encode([b'vertices.network/leaf', device, i + 1, 1725000000 + i,
+                      1, 1, digest(bytes([i])), digest(b'ipfs://batch')]) for i in range(256)]
+    for n in (1, 5, 256):
+        header = encode([b'vertices.network/batch', 1, 1, device, 7, keys, 1, n, root(leaves[:n])])
+        Path(__file__).with_name(f'{n}.hex').write_text(leaves[n-1].hex() + '\n' + header.hex() + '\n')

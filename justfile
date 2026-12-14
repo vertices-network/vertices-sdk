@@ -13,6 +13,20 @@ rust-check:
 hybrid-interop:
     cargo test -p vertices-crypto-host --features software --test hybrid openssl_checks -- --ignored
 
+# Disclose only the third of five readings and verify it locally.
+batch-demo:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p target
+    out="$(mktemp -d target/batch.XXXXXX)/reading-3"
+    cargo run --quiet --locked -p vertices-sim -- batch --count 5 --index 2 --out "$out"
+    cargo run --quiet --locked -p vertices-verify -- batch --proof "$out/proof.cbor" --trust tests/fixtures/device.cbor --payload "$out/payload.bin" --metadata-uri-file "$out/uri.bin"
+
+# Independently reconstruct the demo proof and exercise both CLIs.
+batch-test:
+    cargo build --locked -p vertices-sim -p vertices-verify
+    python3 -B tests/batch_demo.py "${CARGO_TARGET_DIR:-target}/debug"
+
 # Check the allocation-free core on the host and bare-metal Arm.
 core-check:
     cargo check -p vertices-core --no-default-features
@@ -43,4 +57,4 @@ deploy-base-sepolia:
     scripts/deploy-base-sepolia.sh
 
 # Execute all repository checks.
-check: rust-check core-check hybrid-interop contract-test contract-smoke
+check: rust-check core-check hybrid-interop batch-test contract-test contract-smoke
