@@ -9,7 +9,7 @@ SECTIONS {
   .bss (NOLOAD) : { *(.bss* .sbss* COMMON) } > ram
   .stack (NOLOAD) : ALIGN(16) {
     bottom = .;
-    . += 64K;
+    . += DEFINED(compare) ? 128K : 64K;
     top = .;
   } > ram
 }

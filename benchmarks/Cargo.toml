@@ -15,6 +15,7 @@ path = "src/host.rs"
 required-features = ["portable"]
 
 [features]
+compare = ["portable"]
 portable = ["dep:cc", "dep:ed25519-dalek", "dep:tiny-keccak", "vertices-crypto/software"]
 
 [dependencies]

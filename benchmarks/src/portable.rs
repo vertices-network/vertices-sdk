@@ -41,44 +41,73 @@ unsafe extern "C" fn bench_xof_squeeze(output: *mut u8, len: usize, ctx: *mut Sh
     }
 }
 
-unsafe extern "C" {
-    fn vertices_mld_keypair_internal(pk: *mut u8, sk: *mut u8, seed: *const u8) -> c_int;
-    fn vertices_mld_signature_internal(
-        sig: *mut u8,
-        m: *const u8,
-        n: usize,
-        prefix: *const u8,
-        prefix_len: usize,
-        random: *const u8,
-        sk: *const u8,
-        external_mu: c_int,
-    ) -> c_int;
-    fn vertices_mld_verify(
-        sig: *const u8,
-        m: *const u8,
-        n: usize,
-        ctx: *const u8,
-        ctx_len: usize,
-        pk: *const u8,
-    ) -> c_int;
+// Both configurations export the same ABI under different C namespaces.
+macro_rules! backend {
+    ($module:ident, $prefix:literal) => {
+        mod $module {
+            use super::c_int;
+            unsafe extern "C" {
+                #[link_name = concat!($prefix, "_keypair_internal")]
+                pub(super) fn keypair_internal(pk: *mut u8, sk: *mut u8, seed: *const u8) -> c_int;
+                #[link_name = concat!($prefix, "_signature_internal")]
+                pub(super) fn signature_internal(
+                    sig: *mut u8,
+                    m: *const u8,
+                    n: usize,
+                    prefix: *const u8,
+                    prefix_len: usize,
+                    random: *const u8,
+                    sk: *const u8,
+                    external_mu: c_int,
+                ) -> c_int;
+                #[link_name = concat!($prefix, "_verify")]
+                pub(super) fn verify(
+                    sig: *const u8,
+                    m: *const u8,
+                    n: usize,
+                    ctx: *const u8,
+                    ctx_len: usize,
+                    pk: *const u8,
+                ) -> c_int;
+            }
+        }
+    };
+}
+
+backend!(reduced, "vertices_mld");
+#[cfg(feature = "compare")]
+backend!(full, "vertices_full");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Portable {
+    Reduced,
+    #[cfg(feature = "compare")]
+    Full,
 }
 
 pub struct TestKey {
+    backend: Portable,
     public: MlDsa65PublicKey,
     secret: [u8; 4032],
     pub random: [u8; 32],
 }
 
 impl TestKey {
-    pub fn generate() -> Result<Self, Error> {
+    pub fn generate(backend: Portable) -> Result<Self, Error> {
         let mut key = Self {
+            backend,
             public: [0; 1952],
             secret: [0; 4032],
             random: [0; 32],
         };
         // Same public fixture as vertices-sim. Buffers have ML-DSA-65 sizes.
+        let call = match backend {
+            Portable::Reduced => reduced::keypair_internal,
+            #[cfg(feature = "compare")]
+            Portable::Full => full::keypair_internal,
+        };
         let rc = unsafe {
-            vertices_mld_keypair_internal(
+            call(
                 key.public.as_mut_ptr(),
                 key.secret.as_mut_ptr(),
                 [0x24; 32].as_ptr(),
@@ -97,8 +126,13 @@ impl MlDsa65Signer for TestKey {
     }
     fn sign(&self, message: &[u8], output: &mut MlDsa65Signature) -> Result<(), Error> {
         // Pure ML-DSA with empty context uses 0x00 || 0x00 before the message.
+        let call = match self.backend {
+            Portable::Reduced => reduced::signature_internal,
+            #[cfg(feature = "compare")]
+            Portable::Full => full::signature_internal,
+        };
         let rc = unsafe {
-            vertices_mld_signature_internal(
+            call(
                 output.as_mut_ptr(),
                 message.as_ptr(),
                 message.len(),
@@ -116,7 +150,6 @@ impl MlDsa65Signer for TestKey {
     }
 }
 
-pub struct Portable;
 impl Verifier for Portable {
     fn verify_ed25519(
         &self,
@@ -135,8 +168,13 @@ impl Verifier for Portable {
         sig: &MlDsa65Signature,
     ) -> Result<(), Error> {
         // The fixed-size input references outlive the call. Context is empty.
+        let call = match *self {
+            Portable::Reduced => reduced::verify,
+            #[cfg(feature = "compare")]
+            Portable::Full => full::verify,
+        };
         let rc = unsafe {
-            vertices_mld_verify(
+            call(
                 sig.as_ptr(),
                 message.as_ptr(),
                 message.len(),
@@ -159,7 +197,7 @@ mod tests {
 
     #[test]
     fn portable_signature_matches_host_policy() {
-        let mut key = TestKey::generate().unwrap();
+        let mut key = TestKey::generate(Portable::Reduced).unwrap();
         key.random = [0x75; 32]; // reproducible signing fixture only
         let mut signature = [0; 3309];
         key.sign(b"fixture", &mut signature).unwrap();
@@ -167,17 +205,17 @@ mod tests {
         HostVerifier
             .verify_ml_dsa65(public, b"fixture", &signature)
             .unwrap();
-        Portable
+        Portable::Reduced
             .verify_ml_dsa65(public, b"fixture", &signature)
             .unwrap();
         assert!(
-            Portable
+            Portable::Reduced
                 .verify_ml_dsa65(public, b"changed", &signature)
                 .is_err()
         );
         signature[0] ^= 1;
         assert!(
-            Portable
+            Portable::Reduced
                 .verify_ml_dsa65(public, b"fixture", &signature)
                 .is_err()
         );

@@ -1,4 +1,5 @@
-use crate::portable::{Portable, TestKey};
+pub use crate::portable::Portable;
+use crate::portable::TestKey;
 use vertices_core::{
     PayloadCodec,
     batch::{Batch, DEFAULT_DEADLINE_SECS, Leaf, MAX_EVIDENCE_BYTES},
@@ -39,13 +40,23 @@ pub struct Sample {
 pub fn run(
     ed: &impl Ed25519Signer,
     now: impl Fn() -> u64,
+    random: impl FnMut(&mut [u8; 32]),
+    report: impl FnMut(Sample, &[u8]),
+) -> Result<(), Error> {
+    measure(Portable::Reduced, ed, now, random, report)
+}
+
+fn measure(
+    backend: Portable,
+    ed: &impl Ed25519Signer,
+    now: impl Fn() -> u64,
     mut random: impl FnMut(&mut [u8; 32]),
     mut report: impl FnMut(Sample, &[u8]),
 ) -> Result<(), Error> {
     let records = [Enrollment::decode(PIN)?];
     let keys = records[0].keys();
     let store = TrustStore::new(&records)?;
-    let mut pq = TestKey::generate()?;
+    let mut pq = TestKey::generate(backend)?;
     let mut signing = SigningBuffer::new();
     let mut encoded = [0; MAX_EVIDENCE_BYTES];
     for count in COUNTS {
@@ -60,7 +71,7 @@ pub fn run(
             let built = now();
             let signed = signing.sign(&header, &records[0], ed, &pq)?;
             let sign_end = now();
-            store.verify_evidence(&signed, &Portable)?;
+            store.verify_evidence(&signed, &backend)?;
             let verified = now();
             let size = signed.encode(&mut encoded)?;
             report(
@@ -75,4 +86,88 @@ pub fn run(
         }
     }
     Ok(())
+}
+
+/// Replay public fixtures in the same order. Check the complete encoded evidence
+/// outside the timed sections, retaining only a digest per trial on the MCU.
+#[cfg(feature = "compare")]
+pub fn compare(
+    ed: &impl Ed25519Signer,
+    now: impl Fn() -> u64,
+    mut report: impl FnMut(Portable, usize, Sample, &[u8]),
+) -> Result<(), Error> {
+    let mut digests = [[0; 32]; COUNTS.len() * RUNS];
+    for backend in [Portable::Reduced, Portable::Full] {
+        let mut trial = 0u8;
+        let mut outputs = digests.iter_mut().enumerate();
+        let mut mismatch = false;
+        measure(
+            backend,
+            ed,
+            &now,
+            |out| {
+                // Same test-only randomizers as the RV32 fixture.
+                *out = core::array::from_fn(|i| trial.wrapping_add(i as u8));
+                trial += 1;
+            },
+            |sample, evidence| {
+                let (index, expected) = outputs.next().unwrap();
+                let digest = vertices_core::sha256(evidence);
+                match backend {
+                    Portable::Reduced => *expected = digest,
+                    Portable::Full => mismatch |= *expected != digest,
+                }
+                report(backend, index, sample, evidence);
+            },
+        )?;
+        if mismatch || outputs.len() != 0 {
+            return Err(Error::VerificationFailed);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(all(test, feature = "compare"))]
+#[test]
+fn paired_evidence_matches_and_verifies_on_host() {
+    use std::time::Instant;
+    use vertices_core::batch::{Evidence, Suite};
+    use vertices_crypto::software::SoftwareEd25519Signer;
+    use vertices_crypto_host::HostVerifier;
+
+    let ed = SoftwareEd25519Signer::from_seed([0x42; 32]);
+    let records = [Enrollment::decode(PIN).unwrap()];
+    let store = TrustStore::new(&records).unwrap();
+    let mut reduced = Vec::new();
+    let mut ratios = Vec::new();
+    let start = Instant::now();
+    compare(
+        &ed,
+        || start.elapsed().as_micros() as u64,
+        |backend, index, sample, bytes| {
+            assert_eq!(sample.count, COUNTS[index / RUNS]);
+            let evidence = Evidence::decode(bytes, Suite::Hybrid).unwrap();
+            store.verify_evidence(&evidence, &HostVerifier).unwrap();
+            match backend {
+                Portable::Reduced => {
+                    assert_eq!(index, reduced.len());
+                    reduced.push((sample, bytes.to_vec()));
+                }
+                Portable::Full => {
+                    assert_eq!(index, ratios.len());
+                    let (baseline, expected) = &reduced[index];
+                    assert_eq!(expected, bytes);
+                    ratios.push(f64::from(baseline.sign_us) / f64::from(sample.sign_us));
+                }
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(ratios.len(), COUNTS.len() * RUNS);
+    ratios.sort_by(f64::total_cmp);
+    let mid = ratios.len() / 2;
+    println!(
+        "Host median paired signing speedup {:.3}x",
+        (ratios[mid - 1] + ratios[mid]) / 2.0
+    );
 }
