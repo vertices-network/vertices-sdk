@@ -67,6 +67,8 @@
             packages = with pkgs; [
               rustToolchain
               rust-analyzer
+              cmake
+              openssl.bin
               baseFoundry
               solc
               just
