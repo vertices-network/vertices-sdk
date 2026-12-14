@@ -77,6 +77,27 @@ The firmware repeats the benchmark so the monitor can attach after the download.
 
 For energy, capture the whole board supply with an external instrument. Isolate a single operating window on the trace and export `time_us,voltage_v,current_ma` in chronological order. Run `python3 scripts/run-c6-bench.py --energy window.csv`. The trapezoidal integral includes idle power. Record the measurement point, window boundaries and radio state. Do not infer energy from CPU frequency or host timing.
 
+## Compare ML-DSA memory configurations
+
+The default image uses `MLD_CONFIG_REDUCE_RAM`. It regenerates intermediate values to keep the signing stack small. The comparison image also links the full implementation, which keeps more intermediate values in memory. Both use the same portable C source, compiler options, SHAKE implementation and Ed25519 signer.
+
+Run the comparison from an activated ESP-IDF environment. Only the `--port` step resets the application and loads the image into RAM.
+
+```sh
+just bench-rv32-compare  # Optional stack check in QEMU
+just bench-c6-compare
+python scripts/run-c6-bench.py --compare --port /dev/cu.usbmodem14401
+python scripts/run-c6-bench.py --file target/bench-c6-compare/capture.csv
+```
+
+The runner captures 36 reduced-RAM samples followed by 36 full samples. Each trial replays the same batch, software keys and public 32-byte ML-DSA randomizer in both modes. Byte `i` of the randomizer equals the zero-based trial number plus `i`. **Use these predictable inputs only with the public test keys.** The ordinary C6 benchmark still calls `esp_fill_random`.
+
+The firmware verifies each signature and compares the SHA-256 digests of each pair's encoded evidence outside the timers. A mismatch fails the round. The runner checks trial order, batch sizes and evidence lengths before saving. For each phase it reports the median of the 36 individual reduced/full time ratios. A value above 1 means the full implementation was faster. Comparing the randomized baseline against a separate run would mix the memory tradeoff with differences in rejection sampling.
+
+In QEMU, the RV32 stack watermark rose from 39,592 B with reduced RAM to 91,800 B with the full implementation, an increase of 52,208 B. The comparison image reserves 128 KiB for the task and occupies 249,200 B as a RAM binary. It includes both implementations and the evidence checks. Keep the 64 KiB baseline image for measuring the standalone reduced-RAM path. FreeRTOS reports a cumulative stack watermark for the task's lifetime. Capture the first round after upload to see the reduced phase before the full phase affects that watermark. Use `--compare --listen PORT` to reconnect if only timing data is needed.
+
+`just bench-host` also compares the evidence byte for byte and checks all 72 samples with `HostVerifier`. On Apple Silicon, nine consecutive release runs gave a median paired hybrid signing speedup of 1.86× across runs (1.83–1.91×). Use the physical comparison for C6 latency decisions.
+
 ## Batch size tradeoff
 
 Each sample uses the [same test enrollment](../tests/fixtures/device.cbor), a fixed payload and URI, sequences starting at 1 and ten simulated readings per second. Nine runs per count include randomized ML-DSA signing. The table shows one **Apple Silicon host run** in release mode. Host timings cannot predict board latency.
@@ -95,7 +116,7 @@ Each sample uses the [same test enrollment](../tests/fixtures/device.cbor), a fi
 
 ## Key handling and release gates
 
-The [benchmark](../benchmarks/) compiles only the portable mldsa-native C sources bundled with the locked aws-lc-sys dependency. It selects serial SHAKE and reduced-RAM arithmetic, uses tiny-keccak for SHAKE and ed25519-dalek for the software baseline. The host checks both signatures through `HostVerifier`. The two ML-DSA paths share upstream code. Keep the separate OpenSSL interoperability test. This benchmark configuration is unaudited and intended only for public fixtures. The board uses `esp_fill_random` with the radio off for test variability. Production entropy must be evaluated separately.
+The [benchmark](../benchmarks/) compiles only the portable mldsa-native C sources bundled with the locked aws-lc-sys dependency. By default it selects serial SHAKE and reduced-RAM arithmetic, uses tiny-keccak for SHAKE and ed25519-dalek for the software baseline. The host checks both signatures through `HostVerifier`. The two ML-DSA paths share upstream code. Keep the separate OpenSSL interoperability test. This benchmark configuration is unaudited and intended only for public fixtures. The board uses `esp_fill_random` with the radio off for test variability. Production entropy must be evaluated separately.
 
 The [SE050 adapter](../crates/vertices-crypto/src/se050.rs) implements raw EdDSASign for an already provisioned object using [NXP AN12413](https://www.nxp.com/docs/en/application-note/AN12413.pdf), sections 4.10.1.2 and 7.1. Check the [part configuration](https://www.nxp.com/docs/en/application-note/AN12436.pdf) for Ed25519 support. The adapter sends the exact header and reverses the two raw signature components separately. A middleware layer that already normalizes signatures must skip this conversion.
 

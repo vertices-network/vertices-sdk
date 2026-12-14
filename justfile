@@ -70,6 +70,14 @@ bench-host:
 bench-c6:
     scripts/bench-embedded.sh ram
 
+# Build a RAM-only paired comparison of both ML-DSA memory configurations.
+bench-c6-compare:
+    scripts/bench-embedded.sh compare
+
+# Run both configurations with the same public signing inputs in QEMU.
+bench-rv32-compare:
+    scripts/bench-embedded.sh rv32-compare
+
 # Build the normal application image for sizing only. Never writes to the board.
 bench-c6-size:
     scripts/bench-embedded.sh flash

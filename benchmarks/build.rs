@@ -33,6 +33,8 @@ fn main() {
         if std::env::var("TARGET").unwrap() == "thumbv8m.main-none-eabi" {
             build.flag("-mcpu=cortex-m33").flag("-ffreestanding");
         }
+        #[cfg(feature = "compare")]
+        build.file("native/full.c");
         build.compile("vertices_portable");
     }
 }
