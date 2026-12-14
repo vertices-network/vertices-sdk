@@ -384,6 +384,8 @@ dependencies = [
  "hex",
  "vertices-core",
  "vertices-crypto",
+ "vertices-crypto-host",
+ "vertices-spool",
 ]
 
 [[package]]
@@ -400,6 +402,8 @@ dependencies = [
  "ed25519-dalek",
  "hex",
  "vertices-core",
+ "vertices-crypto",
+ "vertices-crypto-host",
 ]
 
 [[package]]

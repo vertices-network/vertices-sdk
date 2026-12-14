@@ -72,6 +72,7 @@
               baseFoundry
               solc
               just
+              python3
               pre-commit
               jq
               git

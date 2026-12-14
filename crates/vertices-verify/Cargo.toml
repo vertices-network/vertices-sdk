@@ -9,3 +9,5 @@ description = "Independent verifier for Vertices registry observations"
 ed25519-dalek.workspace = true
 hex.workspace = true
 vertices-core = { path = "../vertices-core" }
+vertices-crypto = { path = "../vertices-crypto" }
+vertices-crypto-host = { path = "../vertices-crypto-host" }

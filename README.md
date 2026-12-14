@@ -1,6 +1,6 @@
 # Vertices SDK
 
-Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the canonical CBOR batch header. The current simulator and Base registry handle one reading per Ed25519 signature. The Rust SDK signs and verifies multi-reading proofs with [Ed25519 and ML-DSA-65](docs/hybrid.md) using locally pinned device keys.
+Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the canonical CBOR batch header. The simulator and verifier support offline selective disclosure with [Ed25519 and ML-DSA-65](docs/hybrid.md) using locally pinned device keys.
 
 The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C callers with the new buffer limits. The existing Base contract still records a 32-byte SHA-256 commitment to the singleton proof. Verify the signature locally using the key recorded in the event.
 
@@ -11,9 +11,9 @@ The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C calle
 - `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
 - `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.
 - `VerticesAttestationRegistry`: a Solidity registry for device authorization, contiguous observation sequencing, key rotation, and commitment events.
-- `vertices-sim` and `vertices-verify`: a deterministic reference device and an independent verification CLI.
+- `vertices-sim` and `vertices-verify`: a reference device and an independent verification CLI.
 
-This is a reference implementation and development SDK for the Vertices security and safety layer. The simulator uses a fixed test key and must never be deployed or funded as a real device.
+This is a reference implementation and development SDK for the Vertices security and safety layer. The simulator uses public test seeds and must never be deployed or funded as a real device.
 
 ## Development environment
 
@@ -28,6 +28,12 @@ The host requires Nix with flakes enabled. The flake pins and installs Base Foun
 
 `just check` also starts a disposable local Base node, deploys a fresh registry to it, and runs the full device lifecycle: registration, state reads, observation commitment, both key rotations, and revocation. This gives CI a real deploy-and-interact check without spending testnet funds.
 
+## Verify one reading from a batch
+
+Run `just batch-demo` inside `nix develop`. The simulator signs five readings once with each key and exports only the third reading, its metadata URI and an inclusion proof. The verifier checks the proof against a separately pinned test device. No wallet or RPC connection is required. The demo leaves the three files in the printed directory.
+
+See the [offline walkthrough](docs/hybrid.md#offline-selective-disclosure) for multiple disclosures and optional replay protection. Run `just batch-test` to exercise both CLIs and the independent Python reconstruction. CI includes this test in `just check`.
+
 ## Check the Merkle primitives
 
 The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The accumulator occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves to generate proofs and authenticate the count alongside the root.
@@ -41,7 +47,7 @@ just hybrid-interop
 just core-check
 ```
 
-## Run the reference flow
+## Run the single-reading registry flow
 
 ```sh
 nix develop

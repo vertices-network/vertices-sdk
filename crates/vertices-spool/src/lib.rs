@@ -7,8 +7,10 @@ use std::io::{self, Read, Seek, Write};
 use std::path::Path;
 use vertices_core::{
     Error as ProtocolError,
-    batch::{Batch, Evidence, Header, Keys, Leaf, MAX_EVIDENCE_BYTES, MAX_LEAF_BYTES, Suite},
-    merkle::Hash,
+    batch::{
+        Batch, Evidence, Header, Keys, Leaf, MAX_EVIDENCE_BYTES, MAX_LEAF_BYTES, Proof, Suite,
+    },
+    merkle::{Accumulator, Hash, MAX_DEPTH},
     sha384,
 };
 
@@ -74,6 +76,44 @@ pub trait Checkpoint {
 pub struct Archive {
     pub leaves: Vec<Vec<u8>>,
     pub evidence: Vec<u8>,
+}
+
+impl Archive {
+    /// Disclose a single archived reading. The sibling subtrees partition the
+    /// remaining leaves, so building a path hashes each of them once.
+    pub fn proof(&self, index: u16) -> Result<Proof<'_>, Error> {
+        let evidence = Evidence::decode(&self.evidence, Suite::Hybrid)?;
+        if self.leaves.len() != usize::from(evidence.header().count) {
+            return Err(Error::Corrupt);
+        }
+        let leaf = Leaf::decode(
+            self.leaves
+                .get(usize::from(index))
+                .ok_or(Error::InvalidState)?,
+        )?;
+        let mut path = Vec::with_capacity(MAX_DEPTH);
+        let mut subtree = self.leaves.as_slice();
+        let mut offset = usize::from(index);
+        while subtree.len() > 1 {
+            let split = subtree.len().next_power_of_two() / 2;
+            let (left, right) = subtree.split_at(split);
+            let sibling = if offset < split {
+                subtree = left;
+                right
+            } else {
+                subtree = right;
+                offset -= split;
+                left
+            };
+            let mut accumulator = Accumulator::new();
+            for bytes in sibling {
+                accumulator.push(bytes).map_err(ProtocolError::from)?;
+            }
+            path.push(accumulator.root().map_err(ProtocolError::from)?);
+        }
+        path.reverse();
+        Ok(Proof::new(leaf, index, &path, evidence)?)
+    }
 }
 
 pub struct Journal<C> {

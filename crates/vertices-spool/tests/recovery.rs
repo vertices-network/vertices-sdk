@@ -114,10 +114,20 @@ fn reboot_during_collection_sealing_publication_and_ack() {
     let mut j = log.open().unwrap();
     assert!(j.pending_publication().unwrap().is_none());
     assert!(j.append(&leaf(2), KEYS, 20).is_err());
-    let archive = j.archived_batch(1).unwrap().unwrap();
+    let mut archive = j.archived_batch(1).unwrap().unwrap();
     assert_eq!(archive.evidence, bytes);
     assert_eq!(archive.leaves.len(), 2);
-    assert_eq!(Leaf::decode(&archive.leaves[1]).unwrap(), leaf(2));
+    for index in 0..2 {
+        let proof = archive.proof(index).unwrap();
+        assert_eq!(*proof.leaf(), leaf(u64::from(index) + 1));
+        assert_eq!(proof.siblings().len(), 1);
+    }
+    assert!(archive.proof(2).is_err());
+    archive.leaves[1][0] ^= 1;
+    assert!(archive.proof(0).is_err());
+    assert!(archive.proof(1).is_err());
+    archive.leaves.pop();
+    assert!(archive.proof(0).is_err());
     j.append(&leaf(3), KEYS, 20).unwrap();
     assert!(j.poll(79, KEYS).unwrap().is_none());
     assert_eq!(j.poll(80, KEYS).unwrap().unwrap().first_sequence, 3);
