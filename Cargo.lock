@@ -275,6 +275,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vertices-spool"
+version = "0.1.0"
+dependencies = [
+ "vertices-core",
+]
+
+[[package]]
 name = "vertices-verify"
 version = "0.1.0"
 dependencies = [
