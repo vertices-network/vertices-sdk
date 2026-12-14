@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-host="$(rustc -vV | sed -n 's/^host: //p')"
-manifest="$(cargo metadata --locked --format-version 1 --filter-platform "$host" |
-    jq -er '.packages[] | select(.name == "aws-lc-sys") | .manifest_path')"
-export VERTICES_MLDSA_SRC="$(dirname "$manifest")/aws-lc/crypto/fipsmodule/ml_dsa/mldsa"
-test -f "$VERTICES_MLDSA_SRC/mldsa_native_bcm.c" || { echo "Missing portable mldsa-native source" >&2; exit 1; }
+if [[ -z "${VERTICES_MLDSA_SRC:-}" ]]; then
+    VERTICES_MLDSA_SRC="$(scripts/mldsa-source.sh)"
+    export VERTICES_MLDSA_SRC
+fi
 args=(--locked --release -p vertices-bench --features portable)
 case "${1:-host}" in
     source) printf '%s\n' "$VERTICES_MLDSA_SRC" ;;

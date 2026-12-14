@@ -2,7 +2,45 @@
 
 **Keep the ESP32-C6-Pico for the prototype.** Try full-memory ML-DSA in the next build with Wi-Fi, TLS and persistent storage. The median signing speedup was 2.126×, with about 51 KiB of extra peak task stack use. Keep the reduced-RAM option for tighter memory budgets. For a 1 Hz sensor, keep the 60-second flush deadline and run signing separately from sampling.
 
+## Select an SDK memory mode
+
+The experimental [`vertices-crypto-portable`](../crates/vertices-crypto-portable/) Rust crate implements `MlDsa65Signer` and the hybrid `Verifier` without a heap. Choose one dependency declaration in the firmware's `Cargo.toml`. Adjust the relative path to your SDK checkout.
+
+```toml
+[dependencies]
+# Reduced only (default)
+vertices-crypto-portable = { path = "../vertices-sdk/crates/vertices-crypto-portable" }
+
+# Full only
+# vertices-crypto-portable = { path = "../vertices-sdk/crates/vertices-crypto-portable", default-features = false, features = ["full-ram"] }
+
+# Both modes, selectable at runtime
+# vertices-crypto-portable = { path = "../vertices-sdk/crates/vertices-crypto-portable", features = ["full-ram"] }
+```
+
+The default feature is `reduced-ram`. Cargo combines features requested by different dependencies. If both are enabled, `RamMode::default()` selects `Reduced`. In a full-only build it selects `Full`. Without either feature the provider falls back to reduced RAM. Use `cargo tree -e features -i vertices-crypto-portable` to inspect the firmware's resolved configuration.
+
+For a dual-mode build, pass the desired mode to the constructor or change it on the existing signer. In a single-mode build, construct with `RamMode::default()` and omit the mode changes.
+
+```rust
+use vertices_crypto_portable::{PortableMlDsa65Signer, RamMode};
+
+let mut pq = PortableMlDsa65Signer::from_seed(&seed, RamMode::Reduced, fill_random)?;
+pq.set_ram_mode(RamMode::Full);
+let evidence = buffer.sign(&header, &enrollment, &ed, &pq)?;
+store.verify_evidence(&evidence, &pq.ram_mode())?;
+pq.set_ram_mode(RamMode::Reduced);
+```
+
+Supply a provisioned secret `[u8; 32]` seed and a callback of type `FnMut(&mut [u8; 32]) -> Result<(), vertices_crypto::Error>`. Fill the entire buffer with fresh cryptographically secure randomness per signature. Return `Err(Error::SigningFailed)` if unavailable. The signer clears its expanded secret on drop. The application owns the seed. This software implementation is experimental and keeps key material in MCU memory.
+
+Changing modes preserves the key, enrollment and wire format. It only changes how ML-DSA computes intermediate values. The host provider is independent. **Budget the task stack for the largest mode it can run.** Switching back to reduced RAM does not shrink an existing FreeRTOS stack reservation. The C6 harness uses 64 KiB for reduced-only and 128 KiB for both. Measure your own call paths before reducing those reservations.
+
+Run `scripts/mldsa-source.sh` from the SDK checkout once to populate the Cargo cache and locate the locked C sources. The build looks them up offline with Bash, Cargo and jq. For an explicit source path, export `VERTICES_MLDSA_SRC` with that script's output. Use the pinned `aws-lc-sys 0.47.0` source because the adapter calls its internal ML-DSA ABI. The target needs a C compiler and archiver, including `riscv32-esp-elf-gcc` and `riscv32-esp-elf-ar` for the C6. The firmware links the portable C code without the AWS-LC runtime. Run `just portable-test` in the SDK to check both single-mode builds and switching.
+
 ## ESP32-C6-Pico measurements
+
+The physical captures below predate extraction of the SDK provider. The refactored harness passed RV32 emulation with a 41,976 B peak for the standalone reduced build and 40,696 B then 89,144 B for the comparison. These are separate builds with different call frames. Physical timing and stack measurements for the refactored provider remain pending.
 
 ### Paired signing comparison
 
@@ -121,7 +159,7 @@ The runner captures 36 reduced-RAM samples followed by 36 full samples. Each tri
 
 The firmware verifies each signature and compares the SHA-256 digests of each pair's encoded evidence outside the timers. A mismatch fails the round. The runner checks trial order, batch sizes and evidence lengths before saving. For each phase it reports the median of the 36 individual reduced/full time ratios. A value above 1 means the full implementation was faster. Comparing the randomized baseline against a separate run would mix the memory tradeoff with differences in rejection sampling.
 
-In QEMU, the RV32 stack watermark rose from 39,592 B with reduced RAM to 91,800 B with the full implementation, an increase of 52,208 B. The comparison image reserves 128 KiB for the task and occupies 249,200 B as a RAM binary. It includes both implementations and the evidence checks. Keep the 64 KiB baseline image for measuring the standalone reduced-RAM path. FreeRTOS reports a cumulative stack watermark for the task's lifetime. Capture the first round after upload to see the reduced phase before the full phase affects that watermark. Use `--compare --listen PORT` to reconnect if only timing data is needed.
+In the original QEMU comparison, the RV32 stack watermark rose from 39,592 B with reduced RAM to 91,800 B with the full implementation, an increase of 52,208 B. That comparison image reserved 128 KiB for the task and occupied 249,200 B as a RAM binary. It includes both implementations and the evidence checks. Keep the 64 KiB baseline image for measuring the standalone reduced-RAM path. FreeRTOS reports a cumulative stack watermark for the task's lifetime. Capture the first round after upload to see the reduced phase before the full phase affects that watermark. Use `--compare --listen PORT` to reconnect if only timing data is needed.
 
 `just bench-host` also compares the evidence byte for byte and checks all 72 samples with `HostVerifier`. On Apple Silicon, nine consecutive release runs gave a median paired hybrid signing speedup of 1.86× across runs (1.83–1.91×). Use the physical comparison for C6 latency decisions.
 
@@ -143,7 +181,7 @@ Each sample uses the [same test enrollment](../tests/fixtures/device.cbor), a fi
 
 ## Key handling and release gates
 
-The [benchmark](../benchmarks/) compiles only the portable mldsa-native C sources bundled with the locked aws-lc-sys dependency. By default it selects serial SHAKE and reduced-RAM arithmetic, uses tiny-keccak for SHAKE and ed25519-dalek for the software baseline. The host checks both signatures through `HostVerifier`. The two ML-DSA paths share upstream code. Keep the separate OpenSSL interoperability test. This benchmark configuration is unaudited and intended only for public fixtures. The board uses `esp_fill_random` with the radio off for test variability. Production entropy must be evaluated separately.
+The [benchmark](../benchmarks/) uses the SDK portable provider and the mldsa-native C sources bundled with the locked aws-lc-sys dependency. By default it selects serial SHAKE and reduced-RAM arithmetic, uses tiny-keccak for SHAKE and ed25519-dalek for the software baseline. The host checks both signatures through `HostVerifier`. The two ML-DSA paths share upstream code. Keep the separate OpenSSL interoperability test. This benchmark configuration is unaudited and intended only for public fixtures. The board uses `esp_fill_random` with the radio off for test variability. Production entropy must be evaluated separately.
 
 The [SE050 adapter](../crates/vertices-crypto/src/se050.rs) implements raw EdDSASign for an already provisioned object using [NXP AN12413](https://www.nxp.com/docs/en/application-note/AN12413.pdf), sections 4.10.1.2 and 7.1. Check the [part configuration](https://www.nxp.com/docs/en/application-note/AN12436.pdf) for Ed25519 support. The adapter sends the exact header and reverses the two raw signature components separately. A middleware layer that already normalizes signatures must skip this conversion.
 

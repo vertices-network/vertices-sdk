@@ -61,6 +61,12 @@ contract-integration-base-sepolia:
 deploy-base-sepolia:
     scripts/deploy-base-sepolia.sh
 
+# Test each single-mode firmware configuration and runtime switching.
+portable-test:
+    cargo test --locked -p vertices-crypto-portable
+    cargo test --locked -p vertices-crypto-portable --no-default-features --features full-ram
+    cargo test --locked -p vertices-crypto-portable --all-features
+
 # Exercise the portable ML-DSA implementation and report on-disk and wire sizes.
 bench-host:
     python3 -B tests/c6_capture.py
@@ -91,4 +97,4 @@ bench-m33:
     scripts/bench-embedded.sh m33
 
 # Execute all repository checks.
-check: rust-check core-check hybrid-interop batch-test bench-host contract-test anchor-test contract-smoke
+check: rust-check core-check hybrid-interop batch-test portable-test bench-host contract-test anchor-test contract-smoke

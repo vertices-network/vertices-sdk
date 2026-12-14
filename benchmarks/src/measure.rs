@@ -1,5 +1,4 @@
-pub use crate::portable::Portable;
-use crate::portable::TestKey;
+use core::cell::Cell;
 use vertices_core::{
     PayloadCodec,
     batch::{Batch, DEFAULT_DEADLINE_SECS, Leaf, MAX_EVIDENCE_BYTES},
@@ -9,6 +8,8 @@ use vertices_crypto::{
     Ed25519Signer, Error,
     hybrid::{SigningBuffer, TrustStore},
 };
+use vertices_crypto_portable::PortableMlDsa65Signer;
+pub use vertices_crypto_portable::RamMode as Portable;
 
 pub const PIN: &[u8] = include_bytes!("../../tests/fixtures/device.cbor");
 pub const COUNTS: [u16; 4] = [1, 5, 64, 256];
@@ -56,12 +57,20 @@ fn measure(
     let records = [Enrollment::decode(PIN)?];
     let keys = records[0].keys();
     let store = TrustStore::new(&records)?;
-    let mut pq = TestKey::generate(backend)?;
+    // Only this harness uses the public fixture seed and preloads randomness
+    // outside the timers. The SDK asks for fresh bytes on every signature.
+    let pending = Cell::new(None);
+    let pq = PortableMlDsa65Signer::from_seed(&[0x24; 32], backend, |out| {
+        *out = pending.take().ok_or(Error::SigningFailed)?;
+        Ok(())
+    })?;
     let mut signing = SigningBuffer::new();
     let mut encoded = [0; MAX_EVIDENCE_BYTES];
     for count in COUNTS {
         for _ in 0..RUNS {
-            random(&mut pq.random);
+            let mut bytes = [0; 32];
+            random(&mut bytes);
+            pending.set(Some(bytes));
             let start = now();
             let mut batch = Batch::new(keys, 1, DEFAULT_DEADLINE_SECS)?;
             for i in 0..u64::from(count) {

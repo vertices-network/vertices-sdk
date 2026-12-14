@@ -334,12 +334,10 @@ dependencies = [
 name = "vertices-bench"
 version = "0.1.0"
 dependencies = [
- "cc",
- "ed25519-dalek",
- "tiny-keccak",
  "vertices-core",
  "vertices-crypto",
  "vertices-crypto-host",
+ "vertices-crypto-portable",
  "vertices-spool",
 ]
 
@@ -385,6 +383,18 @@ version = "0.1.0"
 dependencies = [
  "tiny-keccak",
  "vertices-crypto",
+]
+
+[[package]]
+name = "vertices-crypto-portable"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "ed25519-dalek",
+ "tiny-keccak",
+ "vertices-crypto",
+ "vertices-crypto-host",
+ "zeroize",
 ]
 
 [[package]]

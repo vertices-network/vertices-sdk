@@ -5,6 +5,7 @@ members = [
   "crates/vertices-spool",
   "crates/vertices-crypto",
   "crates/vertices-crypto-host",
+  "crates/vertices-crypto-portable",
   "crates/vertices-c-ffi",
   "crates/vertices-crypto-platform",
   "crates/vertices-base",

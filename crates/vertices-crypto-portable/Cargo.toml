@@ -1,0 +1,24 @@
+[package]
+name = "vertices-crypto-portable"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Experimental allocation-free ML-DSA-65 signer and hybrid verifier for Vertices"
+publish = false
+
+[features]
+default = ["reduced-ram"]
+reduced-ram = []
+full-ram = []
+
+[dependencies]
+vertices-crypto = { path = "../vertices-crypto" }
+ed25519-dalek.workspace = true
+tiny-keccak = { workspace = true, features = ["shake"] }
+zeroize = { version = "1.9.1", default-features = false }
+
+[build-dependencies]
+cc = "1.11.2"
+
+[dev-dependencies]
+vertices-crypto-host = { path = "../vertices-crypto-host" }
