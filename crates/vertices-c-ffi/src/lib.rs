@@ -2,7 +2,7 @@
 
 //! Fixed-buffer, platform-neutral C ABI for the Vertices observation envelope.
 //!
-//! This adapter is the only SDK crate allowed to use raw pointers. Protocol
+//! This adapter handles raw pointers at the C boundary. Protocol
 //! implementation remains in `vertices-core`, which continues to forbid unsafe
 //! code.
 
@@ -85,7 +85,7 @@ fn encode(
     Ok((observation.content_hash()?, signing_len, envelope_len))
 }
 
-/// Encodes a v1 Vertices observation using only caller-owned fixed buffers.
+/// Encodes a singleton Vertices proof using only caller-owned fixed buffers.
 ///
 /// All pointers must be valid for their associated lengths. `payload` and
 /// `metadata_uri` may be null only when their length is zero. Output pointers
@@ -113,10 +113,12 @@ pub unsafe extern "C" fn vertices_observation_encode(
         || envelope_output.is_null()
         || envelope_len.is_null()
         || content_hash_output.is_null()
-        || signing_capacity < MAX_SIGNING_BYTES
-        || envelope_capacity < MAX_ENVELOPE_BYTES
     {
         return VerticesStatus::InvalidArgument;
+    }
+
+    if signing_capacity < MAX_SIGNING_BYTES || envelope_capacity < MAX_ENVELOPE_BYTES {
+        return VerticesStatus::BufferTooSmall;
     }
 
     // SAFETY: the caller contract above requires each pointer to be valid for
@@ -127,8 +129,16 @@ pub unsafe extern "C" fn vertices_observation_encode(
     {
         return VerticesStatus::InvalidArgument;
     }
-    let payload = unsafe { slice::from_raw_parts(input.payload, input.payload_len) };
-    let metadata_uri = unsafe { slice::from_raw_parts(input.metadata_uri, input.metadata_uri_len) };
+    let payload = if input.payload_len == 0 {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(input.payload, input.payload_len) }
+    };
+    let metadata_uri = if input.metadata_uri_len == 0 {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(input.metadata_uri, input.metadata_uri_len) }
+    };
     let signing = unsafe { slice::from_raw_parts_mut(signing_output, signing_capacity) };
     let envelope = unsafe { slice::from_raw_parts_mut(envelope_output, envelope_capacity) };
 
@@ -168,26 +178,54 @@ mod tests {
             metadata_uri: metadata_uri.as_ptr(),
             metadata_uri_len: metadata_uri.len(),
             signature: [
-                0x8f, 0x2b, 0x50, 0xa6, 0x7b, 0xca, 0xc8, 0xfe, 0x13, 0xd2, 0x71, 0x01, 0x72, 0x2f,
-                0x69, 0x89, 0x74, 0xc6, 0x47, 0x86, 0x28, 0xe3, 0x74, 0x7f, 0x5a, 0x57, 0x9b, 0xba,
-                0xed, 0x80, 0x93, 0xd1, 0x40, 0x9c, 0xb0, 0x30, 0x70, 0xf0, 0x38, 0xbf, 0x64, 0xeb,
-                0x38, 0x99, 0xb9, 0x82, 0x2f, 0xca, 0xd2, 0xdc, 0xd5, 0xe8, 0xb3, 0xa8, 0x05, 0xa8,
-                0xaf, 0x60, 0x48, 0x71, 0x8e, 0xfb, 0x6a, 0x0d,
+                35, 105, 91, 58, 66, 120, 250, 206, 178, 166, 186, 75, 24, 124, 221, 48, 187, 145,
+                207, 229, 134, 138, 88, 54, 236, 132, 220, 149, 103, 111, 211, 77, 138, 72, 73,
+                237, 32, 208, 70, 84, 220, 194, 172, 76, 126, 131, 47, 147, 145, 14, 166, 214, 92,
+                138, 218, 143, 150, 124, 210, 54, 100, 243, 137, 1,
             ],
         };
         let mut signing = [0; MAX_SIGNING_BYTES];
         let mut envelope = [0; MAX_ENVELOPE_BYTES];
         let (hash, signing_len, envelope_len) =
             encode(&input, payload, metadata_uri, &mut signing, &mut envelope).unwrap();
-
-        assert_eq!(signing_len, 137);
-        assert_eq!(envelope_len, 170);
+        let mut signing_written = 0;
+        let mut envelope_written = 0;
+        let mut content = [0; VERTICES_CONTENT_HASH_LEN];
+        let mut call = |signing_size, envelope_size| unsafe {
+            vertices_observation_encode(
+                &input,
+                signing.as_mut_ptr(),
+                signing_size,
+                &mut signing_written,
+                envelope.as_mut_ptr(),
+                envelope_size,
+                &mut envelope_written,
+                content.as_mut_ptr(),
+            )
+        };
+        assert_eq!(
+            call(MAX_SIGNING_BYTES - 1, MAX_ENVELOPE_BYTES),
+            VerticesStatus::BufferTooSmall
+        );
+        assert_eq!(
+            call(MAX_SIGNING_BYTES, MAX_ENVELOPE_BYTES - 1),
+            VerticesStatus::BufferTooSmall
+        );
+        assert_eq!(
+            call(MAX_SIGNING_BYTES, MAX_ENVELOPE_BYTES),
+            VerticesStatus::Ok
+        );
+        assert_eq!(
+            (signing_written, envelope_written, content),
+            (signing_len, envelope_len, hash)
+        );
+        assert_eq!(signing_len, 146);
+        assert_eq!(envelope_len, 369);
         assert_eq!(
             hash,
             [
-                0xf8, 0x6f, 0x51, 0x99, 0x57, 0x59, 0xf8, 0x51, 0x69, 0x57, 0x66, 0x50, 0x9a, 0x5b,
-                0x69, 0x9d, 0xc6, 0x7f, 0xf6, 0x8e, 0xf1, 0x18, 0x8d, 0x1f, 0x9b, 0x54, 0x74, 0x7b,
-                0x0f, 0x47, 0x4a, 0xca,
+                156, 68, 29, 156, 84, 129, 186, 226, 132, 244, 21, 111, 54, 252, 8, 44, 208, 87,
+                207, 187, 127, 164, 175, 137, 230, 56, 125, 204, 33, 200, 135, 188
             ]
         );
     }

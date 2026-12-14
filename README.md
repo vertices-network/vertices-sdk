@@ -1,8 +1,8 @@
 # Vertices SDK
 
-The Vertices SDK is a security and safety layer for device observations. This Rust SDK and reference protocol makes each observation independently verifiable: a device creates a compact, deterministic observation envelope, signs it with Ed25519, and anchors its SHA-256 commitment on-chain (Base) through an authorized EVM account.
+Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the canonical CBOR batch header. The current simulator and Base registry handle one reading per Ed25519 signature. The SDK also encodes multi-reading proofs for the planned hybrid signature suite.
 
-The chain is used as a durable, ordered public record—not as an Ed25519 verifier. Anyone with the original envelope can verify the device signature locally, confirm the envelope hash matches the on-chain event, and see which authorized EVM account submitted it.
+The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C callers with the new buffer limits. The existing Base contract still records a 32-byte SHA-256 commitment to the singleton proof. Verify the signature locally using the key recorded in the event.
 
 ## What this repository provides
 
@@ -28,7 +28,7 @@ The host requires Nix with flakes enabled. The flake pins and installs Base Foun
 
 ## Check the Merkle primitives
 
-The optional `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The v1 envelope and CLI remain unchanged. The accumulator occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves to generate proofs and authenticate the count alongside the root.
+The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The accumulator occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves to generate proofs and authenticate the count alongside the root.
 
 Run the host tests and bare-metal checks independently of Base inside `nix develop`. The shell includes the `thumbv8m.main-none-eabi` target.
 
