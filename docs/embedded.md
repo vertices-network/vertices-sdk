@@ -38,6 +38,43 @@ Changing modes preserves the key, enrollment and wire format. It only changes ho
 
 Run `scripts/mldsa-source.sh` from the SDK checkout once to populate the Cargo cache and locate the locked C sources. The build looks them up offline with Bash, Cargo and jq. For an explicit source path, export `VERTICES_MLDSA_SRC` with that script's output. Use the pinned `aws-lc-sys 0.47.0` source because the adapter calls its internal ML-DSA ABI. The target needs a C compiler and archiver, including `riscv32-esp-elf-gcc` and `riscv32-esp-elf-ar` for the C6. The firmware links the portable C code without the AWS-LC runtime. Run `just portable-test` in the SDK to check both single-mode builds and switching.
 
+## Sign a batch from C
+
+The [batch header](../crates/vertices-c-ffi/include/vertices_batch.h) exposes
+`vertices_batch_sign` in the optional hybrid builds. Select one memory mode
+before importing the SDK. Leave `VERTICES_BATCH_RAM` unset for the existing
+single-observation API alone.
+
+```cmake
+set(VERTICES_RUST_TARGET riscv32imac-unknown-none-elf)
+set(VERTICES_BATCH_RAM reduced) # or full
+add_subdirectory(../vertices-sdk/crates vertices-sdk-crates)
+target_link_libraries(my_app PRIVATE vertices::c_ffi)
+```
+
+For Cargo builds of `vertices-c-ffi`, enable `hybrid-reduced` or `hybrid-full`.
+Run `scripts/mldsa-source.sh` in the SDK to cache the pinned C sources.
+The C6 build needs the ESP RISC-V GCC toolchain on your path.
+
+1. Provide the public Ed25519 key and a callback that signs the exact header
+   bytes, a 32-byte ML-DSA-65 seed, and a callback that fills 32 bytes with
+   fresh cryptographic randomness. Both callbacks return zero on success.
+   The caller owns the seed and must clear it after use.
+2. Pass 1–256 consecutive readings and a zero-based disclosure index. Use UTC
+   seconds for timestamps and monotonic seconds since collection began for
+   the 60-second deadline. Keep the payloads and URI bytes immutable throughout
+   the call. Proof construction reads the inputs again to avoid a heap allocation.
+3. Allocate a separate `vertices_batch_output_t`, preferably outside the task
+   stack. Check for `VERTICES_STATUS_OK` before using either length. The
+   proof buffer holds up to 4,111 bytes including the signed batch evidence.
+   Send the selected payload and URI separately, preserving their exact bytes.
+   Both output lengths are zero on failure.
+
+The second buffer holds up to 2,062 bytes of public enrollment data. It proposes
+an active epoch for sequences 1 through `UINT64_MAX`. Authenticate the keys
+independently before pinning them. Subsequent verifications must use the
+trusted record. The caller manages cursor persistence and replay policy.
+
 ## ESP32-C6-Pico measurements
 
 The physical captures below predate extraction of the SDK provider. The refactored harness passed RV32 emulation with a 41,976 B peak for the standalone reduced build and 40,696 B then 89,144 B for the comparison. These are separate builds with different call frames. Physical timing and stack measurements for the refactored provider remain pending.

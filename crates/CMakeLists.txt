@@ -11,22 +11,38 @@ set(VERTICES_RUST_TARGET_DIR "${CMAKE_BINARY_DIR}/rust-target" CACHE PATH
     "Cargo target directory used by the surrounding CMake build")
 
 set(VERTICES_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
+# Existing singleton-only consumers need no C crypto toolchain.
+set(vertices_ffi_features)
+set(vertices_ffi_dir "${VERTICES_RUST_TARGET_DIR}")
+if(VERTICES_BATCH_RAM)
+    if(NOT VERTICES_BATCH_RAM MATCHES "^(reduced|full)$")
+        message(FATAL_ERROR "VERTICES_BATCH_RAM must be reduced or full")
+    endif()
+    list(APPEND vertices_ffi_features --features "hybrid-${VERTICES_BATCH_RAM}")
+    # Separate outputs prevent reusing the wrong archive after menuconfig changes.
+    set(vertices_ffi_dir "${VERTICES_RUST_TARGET_DIR}/${VERTICES_BATCH_RAM}")
+endif()
 set(VERTICES_C_FFI_ARCHIVE
-    "${VERTICES_RUST_TARGET_DIR}/${VERTICES_RUST_TARGET}/release/libvertices_c_ffi.a")
+    "${vertices_ffi_dir}/${VERTICES_RUST_TARGET}/release/libvertices_c_ffi.a")
 
 file(GLOB_RECURSE VERTICES_RUST_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/vertices-base/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-core/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/src/*.rs"
-    "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/src/*.rs")
+    "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/src/*.rs"
+    "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto-portable/src/*.rs"
+    "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto-portable/native/*")
 
 add_custom_command(
     OUTPUT "${VERTICES_C_FFI_ARCHIVE}"
-    COMMAND ${CMAKE_COMMAND} -E env "CARGO_TARGET_DIR=${VERTICES_RUST_TARGET_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E env "CARGO_TARGET_DIR=${vertices_ffi_dir}"
         cargo build --locked --release --target ${VERTICES_RUST_TARGET}
-        --package vertices-c-ffi
+        --package vertices-c-ffi ${vertices_ffi_features}
     WORKING_DIRECTORY "${VERTICES_SDK_DIR}"
     DEPENDS ${VERTICES_RUST_SOURCES}
+            "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto-portable/Cargo.toml"
+            "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto-portable/build.rs"
+            "${VERTICES_SDK_DIR}/scripts/mldsa-source.sh"
             "${VERTICES_SDK_DIR}/Cargo.toml"
             "${VERTICES_SDK_DIR}/Cargo.lock"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-base/Cargo.toml"

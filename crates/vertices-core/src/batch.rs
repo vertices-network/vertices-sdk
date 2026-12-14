@@ -297,6 +297,44 @@ pub struct Proof<'a> {
 }
 
 impl<'a> Proof<'a> {
+    /// Build a disclosure using random access to the original batch. The sibling
+    /// subtrees partition all other leaves. Each leaf is fetched exactly once.
+    pub fn from_leaves(
+        index: u16,
+        evidence: Evidence<'a>,
+        mut read: impl FnMut(u16) -> Result<Leaf, Error>,
+    ) -> Result<Self, Error> {
+        let count = evidence.header().count;
+        if index >= count {
+            return Err(merkle::Error::IndexOutOfBounds.into());
+        }
+        let mut path = [[0; 48]; MAX_DEPTH];
+        let mut depth = 0;
+        let (mut start, mut end) = (0, count);
+        let mut buf = [0; MAX_LEAF_BYTES];
+        while end - start > 1 {
+            let split = start + (end - start).next_power_of_two() / 2;
+            let sibling = if index < split {
+                let range = split..end;
+                end = split;
+                range
+            } else {
+                let range = start..split;
+                start = split;
+                range
+            };
+            let mut accumulator = Accumulator::new();
+            for i in sibling {
+                let len = read(i)?.encode(&mut buf)?;
+                accumulator.push(&buf[..len])?;
+            }
+            path[depth] = accumulator.root()?;
+            depth += 1;
+        }
+        path[..depth].reverse();
+        Self::new(read(index)?, index, &path[..depth], evidence)
+    }
+
     pub fn new(
         leaf: Leaf,
         index: u16,

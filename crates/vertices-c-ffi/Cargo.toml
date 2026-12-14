@@ -8,7 +8,16 @@ description = "Platform-neutral C ABI for allocation-free Vertices protocol prim
 [lib]
 crate-type = ["staticlib", "rlib"]
 
+[features]
+hybrid-reduced = ["vertices-crypto-portable/reduced-ram"]
+hybrid-full = ["vertices-crypto-portable/full-ram"]
+
 [dependencies]
+vertices-crypto-portable = { path = "../vertices-crypto-portable", optional = true, default-features = false }
 vertices-base = { path = "../vertices-base" }
 vertices-core = { path = "../vertices-core" }
 vertices-crypto = { path = "../vertices-crypto" }
+
+[dev-dependencies]
+vertices-crypto = { path = "../vertices-crypto", features = ["software"] }
+vertices-crypto-host = { path = "../vertices-crypto-host" }
