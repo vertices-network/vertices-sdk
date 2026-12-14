@@ -327,6 +327,7 @@ name = "vertices-base"
 version = "0.1.0"
 dependencies = [
  "tiny-keccak",
+ "vertices-core",
 ]
 
 [[package]]
@@ -382,6 +383,7 @@ name = "vertices-sim"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "vertices-base",
  "vertices-core",
  "vertices-crypto",
  "vertices-crypto-host",
@@ -401,6 +403,7 @@ version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
  "hex",
+ "vertices-base",
  "vertices-core",
  "vertices-crypto",
  "vertices-crypto-host",
