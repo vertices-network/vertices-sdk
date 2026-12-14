@@ -8,6 +8,7 @@ use batch::Leaf;
 use sha2::{Digest, Sha256, Sha384};
 
 pub mod batch;
+pub mod enrollment;
 pub mod merkle;
 
 pub const ED25519_SIGNATURE_LEN: usize = 64;
