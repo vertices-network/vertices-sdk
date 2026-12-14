@@ -27,6 +27,8 @@ typedef enum {
     VERTICES_STATUS_INVALID_ARGUMENT = 1,
     VERTICES_STATUS_BUFFER_TOO_SMALL = 2,
     VERTICES_STATUS_INVALID_OBSERVATION = 3,
+    VERTICES_STATUS_SIGNING_FAILED = 4,
+    VERTICES_STATUS_VERIFICATION_FAILED = 5,
 } vertices_status_t;
 
 vertices_status_t vertices_observation_encode(

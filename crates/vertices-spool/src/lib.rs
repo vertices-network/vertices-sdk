@@ -10,7 +10,7 @@ use vertices_core::{
     batch::{
         Batch, Evidence, Header, Keys, Leaf, MAX_EVIDENCE_BYTES, MAX_LEAF_BYTES, Proof, Suite,
     },
-    merkle::{Accumulator, Hash, MAX_DEPTH},
+    merkle::Hash,
     sha384,
 };
 
@@ -86,33 +86,12 @@ impl Archive {
         if self.leaves.len() != usize::from(evidence.header().count) {
             return Err(Error::Corrupt);
         }
-        let leaf = Leaf::decode(
-            self.leaves
-                .get(usize::from(index))
-                .ok_or(Error::InvalidState)?,
-        )?;
-        let mut path = Vec::with_capacity(MAX_DEPTH);
-        let mut subtree = self.leaves.as_slice();
-        let mut offset = usize::from(index);
-        while subtree.len() > 1 {
-            let split = subtree.len().next_power_of_two() / 2;
-            let (left, right) = subtree.split_at(split);
-            let sibling = if offset < split {
-                subtree = left;
-                right
-            } else {
-                subtree = right;
-                offset -= split;
-                left
-            };
-            let mut accumulator = Accumulator::new();
-            for bytes in sibling {
-                accumulator.push(bytes).map_err(ProtocolError::from)?;
-            }
-            path.push(accumulator.root().map_err(ProtocolError::from)?);
+        if index >= evidence.header().count {
+            return Err(Error::InvalidState);
         }
-        path.reverse();
-        Ok(Proof::new(leaf, index, &path, evidence)?)
+        Ok(Proof::from_leaves(index, evidence, |i| {
+            Leaf::decode(&self.leaves[usize::from(i)])
+        })?)
     }
 }
 

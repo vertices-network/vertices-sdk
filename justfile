@@ -66,6 +66,8 @@ portable-test:
     cargo test --locked -p vertices-crypto-portable
     cargo test --locked -p vertices-crypto-portable --no-default-features --features full-ram
     cargo test --locked -p vertices-crypto-portable --all-features
+    cargo test --locked -p vertices-c-ffi --features hybrid-reduced
+    cargo test --locked -p vertices-c-ffi --features hybrid-full
 
 # Exercise the portable ML-DSA implementation and report on-disk and wire sizes.
 bench-host:

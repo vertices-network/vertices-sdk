@@ -348,6 +348,8 @@ dependencies = [
  "vertices-base",
  "vertices-core",
  "vertices-crypto",
+ "vertices-crypto-host",
+ "vertices-crypto-portable",
 ]
 
 [[package]]

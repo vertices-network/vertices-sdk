@@ -6,6 +6,9 @@
 //! implementation remains in `vertices-core`, which continues to forbid unsafe
 //! code.
 
+#[cfg(any(feature = "hybrid-reduced", feature = "hybrid-full"))]
+pub mod hybrid;
+
 use core::{ptr, slice};
 use vertices_core::{
     Error, MAX_ENVELOPE_BYTES, MAX_SIGNING_BYTES, ObservationBuilder, PayloadCodec,
@@ -52,6 +55,8 @@ pub enum VerticesStatus {
     InvalidArgument = 1,
     BufferTooSmall = 2,
     InvalidObservation = 3,
+    SigningFailed = 4,
+    VerificationFailed = 5,
 }
 
 fn status(error: Error) -> VerticesStatus {
