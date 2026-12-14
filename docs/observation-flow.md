@@ -7,8 +7,8 @@ flowchart TD
     subgraph D[Physical device]
         S[Sensor reading]
         P[Deterministically encoded payload]
-        H[SHA-256 payload hash]
-        O[Canonical-CBOR observation envelope]
+        H[SHA-384 payload hash]
+        O[Canonical leaf and Merkle header]
         ES[Ed25519 signature]
         S --> P --> H
         H --> O --> ES
@@ -51,15 +51,15 @@ flowchart TD
 
 ## What the device commits to
 
-The device creates an observation envelope with a versioned deterministic-CBOR encoding. It signs a domain-separated representation of the envelope with its Ed25519 observation key. The envelope commits to the device ID, sequence, timestamp, payload hash, payload-codec identifier, and metadata-URI hash.
+The device builds a [single-reading Merkle proof](batch.md) and signs its canonical header bytes with its Ed25519 observation key. The envelope commits to the device ID, sequence, timestamp, payload hash, payload-codec identifier, and metadata-URI hash.
 
 The payload and metadata manifest remain off-chain. IPFS is a natural option because the content reference can be content-addressed, but an authenticated HTTPS endpoint or another storage system can be used when data needs access control or encryption.
 
 ## Publishing sequence
 
-1. Encode the payload according to its declared deterministic codec and calculate its SHA-256 hash.
+1. Encode the payload according to its declared deterministic codec and calculate its SHA-384 hash.
 2. Upload the payload, directly or through a gateway, and create a metadata manifest that references it.
-3. Obtain the manifest URI, build and sign the canonical observation envelope, then calculate its content hash.
+3. Obtain the manifest URI, hash the URI bytes with SHA-384 and encode the leaf. Sign the singleton header, then compute the SHA-256 commitment over the complete CBOR proof.
 4. The registered EVM account submits the content hash, metadata URI, sequence, timestamp, and Ed25519 signature to the Base registry.
 
 The publisher or gateway can make data available, but it cannot substitute payload bytes, change the metadata URI, or modify observation fields without causing independent verification to fail.
@@ -70,7 +70,7 @@ An independent verifier retrieves the registration/key history and the on-chain 
 
 1. the payload bytes hash to the envelope’s `payload_hash`;
 2. the metadata URI hashes to the envelope’s `metadata_uri_hash`;
-3. the envelope’s canonical bytes and domain-separated signing input verify against the registered Ed25519 public key valid at the commitment block;
+3. the leaf matches the signed Merkle root and the header signature verifies with the registered Ed25519 public key valid at the commitment block;
 4. the envelope fields match the on-chain event; and
 5. the event sender was the registered EVM address at that block and its sequence is consistent.
 

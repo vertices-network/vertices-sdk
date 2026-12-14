@@ -1,6 +1,6 @@
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, VerifyingKey};
 use std::collections::BTreeMap;
-use vertices_core::{MAX_SIGNING_BYTES, SignedObservation, sha256};
+use vertices_core::{MAX_SIGNING_BYTES, SignedObservation, sha384};
 
 struct Arguments {
     public_key: [u8; 32],
@@ -32,7 +32,9 @@ fn parse_arguments() -> Result<Arguments, String> {
         return Err("usage: vertices-verify --public-key <hex> --canonical-cbor <hex> --metadata-uri <uri> --event-device-id <hex> --event-content-hash <hex> --event-sequence <uint64> --event-timestamp <uint64> --event-signature <hex>".to_owned());
     }
     let options: BTreeMap<&str, &str> = values
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| (pair[0].as_str(), pair[1].as_str()))
         .collect();
     let required = |name| {
@@ -62,7 +64,7 @@ fn parse_arguments() -> Result<Arguments, String> {
 fn verify(arguments: Arguments) -> Result<(), String> {
     let envelope = SignedObservation::from_canonical_cbor(&arguments.canonical_cbor)
         .map_err(|error| format!("invalid canonical envelope: {error:?}"))?;
-    if sha256(arguments.metadata_uri.as_bytes()) != envelope.metadata_uri_hash {
+    if sha384(arguments.metadata_uri.as_bytes()) != envelope.leaf.metadata_uri_hash {
         return Err("metadata URI does not match the signed metadata_uri_hash".to_owned());
     }
     let key = VerifyingKey::from_bytes(&arguments.public_key)
@@ -71,7 +73,7 @@ fn verify(arguments: Arguments) -> Result<(), String> {
     let length = envelope
         .signing_bytes(&mut message)
         .map_err(|error| format!("could not reconstruct signing bytes: {error:?}"))?;
-    key.verify(
+    key.verify_strict(
         &message[..length],
         &Signature::from_bytes(&envelope.signature),
     )
@@ -79,16 +81,16 @@ fn verify(arguments: Arguments) -> Result<(), String> {
     let content_hash = envelope
         .content_hash()
         .map_err(|error| format!("could not hash envelope: {error:?}"))?;
-    if arguments.event_device_id != envelope.device_id {
+    if arguments.event_device_id != envelope.leaf.device_id {
         return Err("event device ID does not match the signed envelope".to_owned());
     }
     if arguments.event_content_hash != content_hash {
         return Err("event content hash does not match the envelope".to_owned());
     }
-    if arguments.event_sequence != envelope.sequence {
+    if arguments.event_sequence != envelope.leaf.sequence {
         return Err("event sequence does not match the signed envelope".to_owned());
     }
-    if arguments.event_timestamp != envelope.timestamp {
+    if arguments.event_timestamp != envelope.leaf.timestamp {
         return Err("event timestamp does not match the signed envelope".to_owned());
     }
     if arguments.event_signature != envelope.signature {
@@ -96,10 +98,10 @@ fn verify(arguments: Arguments) -> Result<(), String> {
     }
     println!(
         "verified: device_id=0x{} content_hash=0x{} sequence={} timestamp={}",
-        hex::encode(envelope.device_id),
+        hex::encode(envelope.leaf.device_id),
         hex::encode(content_hash),
-        envelope.sequence,
-        envelope.timestamp
+        envelope.leaf.sequence,
+        envelope.leaf.timestamp
     );
     Ok(())
 }
@@ -114,9 +116,30 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ENVELOPE: &str = "a90001015076657274696365732d646576696365310201031a66d1694004582005aa0132074d31fb33a8e10f4573da805f873e60f9deded3ab39f91bc44d76b805010601075820eaecd533d0b2c3810045a547b4c0ac896111e855788db015fcb6f04be55069d10858408f2b50a67bcac8fe13d27101722f698974c6478628e3747f5a579bbaed8093d1409cb03070f038bf64eb3899b9822fcad2dcd5e8b3a805a8af6048718efb6a0d";
+    fn reference() -> Arguments {
+        Arguments {
+            public_key: decode_hex("2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12", "key").unwrap(),
+            canonical_cbor: hex::decode("845894885576657274696365732e6e6574776f726b2f6c6561665076657274696365732d64657669636531011a66d1694001015830e877044cba9f66e911cf6b210c7c8c1a1d849d39f88cb24a0fa90ef58a7ab8bbbff497fefdc434c50d3f1c37cf0574da58300090dcf4927bcf6aba2a97320487bc71570a1d999e0c0d7ae1e7cefbda982c454b8f85aee6c31f4db9f43880db1e93500080835892895676657274696365732e6e6574776f726b2f626174636801005076657274696365732d64657669636531005830000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010158308408ebdd3b4c46dc5bff2b91236cc494e8fdad28f2b98a037de8a3b939ab939c7b8d160b27bf11f78af5dee3ab1b6033584023695b3a4278faceb2a6ba4b187cdd30bb91cfe5868a5836ec84dc95676fd34d8a4849ed20d04654dcc2ac4c7e832f93910ea6d65c8ada8f967cd23664f3890140").unwrap(),
+            metadata_uri: "ipfs://bafy-vertices-reference-example".to_owned(),
+            event_device_id: *b"vertices-device1",
+            event_content_hash: decode_hex("9c441d9c5481bae284f4156f36fc082cd057cfbb7fa4af89e6387dcc21c887bc", "hash").unwrap(),
+            event_sequence: 1, event_timestamp: 1_725_000_000,
+            event_signature: decode_hex("23695b3a4278faceb2a6ba4b187cdd30bb91cfe5868a5836ec84dc95676fd34d8a4849ed20d04654dcc2ac4c7e832f93910ea6d65c8ada8f967cd23664f38901", "signature").unwrap(),
+        }
+    }
+
     #[test]
     fn verifies_simulator_vector() {
-        verify(Arguments { public_key: decode_hex("2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12", "key").unwrap(), canonical_cbor: hex::decode(ENVELOPE).unwrap(), metadata_uri: "ipfs://bafy-vertices-reference-example".to_owned(), event_device_id: *b"vertices-device1", event_content_hash: decode_hex("f86f51995759f851695766509a5b699dc67ff68ef1188d1f9b54747b0f474aca", "hash").unwrap(), event_sequence: 1, event_timestamp: 1_725_000_000, event_signature: decode_hex("8f2b50a67bcac8fe13d27101722f698974c6478628e3747f5a579bbaed8093d1409cb03070f038bf64eb3899b9822fcad2dcd5e8b3a805a8af6048718efb6a0d", "signature").unwrap() }).unwrap();
+        verify(reference()).unwrap();
+    }
+
+    #[test]
+    fn rejects_tampered_signature_even_with_matching_event() {
+        let mut args = reference();
+        let pos = args.canonical_cbor.len() - 2;
+        args.canonical_cbor[pos] ^= 1;
+        args.event_signature[63] ^= 1;
+        args.event_content_hash = vertices_core::sha256(&args.canonical_cbor);
+        assert!(verify(args).unwrap_err().contains("signature is invalid"));
     }
 }

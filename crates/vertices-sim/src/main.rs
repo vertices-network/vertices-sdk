@@ -32,10 +32,13 @@ fn main() {
     let content_hash = observation.content_hash().expect("hashable envelope");
 
     println!("Vertices reference observation");
-    println!("device_id: 0x{}", hex::encode(observation.signed.device_id));
+    println!(
+        "device_id: 0x{}",
+        hex::encode(observation.signed.leaf.device_id)
+    );
     println!("ed25519_public_key: 0x{}", hex::encode(signer.public_key()));
-    println!("sequence: {}", observation.signed.sequence);
-    println!("timestamp: {}", observation.signed.timestamp);
+    println!("sequence: {}", observation.signed.leaf.sequence);
+    println!("timestamp: {}", observation.signed.leaf.timestamp);
     println!(
         "metadata_uri: {}",
         core::str::from_utf8(observation.metadata_uri()).unwrap()

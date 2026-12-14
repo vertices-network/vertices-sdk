@@ -76,7 +76,7 @@ Register the simulator’s printed `device_id`, `ed25519_public_key`, and the fu
 
 ## Independent verification
 
-An independent verifier must obtain the original canonical-CBOR envelope, recompute its SHA-256 digest, verify the Ed25519 signature over `CBOR-bytes("vertices.network/observation/v1") || 0x00 || signing-CBOR`, and compare the result with the registry event. Each `ObservationCommitted` event snapshots the active Ed25519 public key, so verifiers must use that event key rather than the current `getDevice` key. `Ed25519KeyRotated` records the previous key, new key, and its activation sequence for auditability. The contract deliberately does not verify Ed25519; its EVM sender check proves who authorized the public anchor.
+An independent verifier must obtain the original canonical-CBOR envelope, recompute its SHA-256 digest, check the [singleton proof](batch.md) and verify the Ed25519 signature over the exact embedded CBOR header bytes, and compare the result with the registry event. Each `ObservationCommitted` event snapshots the active Ed25519 public key, so verifiers must use that event key rather than the current `getDevice` key. `Ed25519KeyRotated` records the previous key, new key, and its activation sequence for auditability. The contract deliberately does not verify Ed25519; its EVM sender check proves who authorized the public anchor.
 
 The Rust `vertices-verify` CLI performs those checks locally:
 
