@@ -6,6 +6,7 @@ license.workspace = true
 description = "Desktop reference device for Vertices"
 
 [dependencies]
+vertices-base = { path = "../vertices-base" }
 vertices-core = { path = "../vertices-core" }
 vertices-crypto = { path = "../vertices-crypto", features = ["software"] }
 hex.workspace = true

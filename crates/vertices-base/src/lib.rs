@@ -1,8 +1,9 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
-//! Base-specific ABI and EIP-1559 support is added after the core
-//! envelope vectors are stable.
+//! Fixed-buffer ABI support for Base registry commitments.
+
+pub mod batch;
 
 pub trait RpcTransport {
     type Error;

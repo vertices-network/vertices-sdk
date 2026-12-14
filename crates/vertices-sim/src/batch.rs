@@ -1,4 +1,5 @@
 use std::{fs, path::PathBuf};
+use vertices_base::batch::BatchAnchor;
 use vertices_core::{
     PayloadCodec,
     batch::{
@@ -14,7 +15,7 @@ use vertices_crypto::{
 use vertices_crypto_host::{HostVerifier, software::SoftwareMlDsa65Signer};
 use vertices_spool::Archive;
 
-const USAGE: &str = "usage: vertices-sim batch --count 1..256 --index N [--index M ...] [--first-sequence N] --out NEW_DIR";
+const USAGE: &str = "usage: vertices-sim batch --count 1..256 --index N [--index M ...] [--first-sequence N] --out NEW_DIR [--anchor]";
 // Test-only public pin, generated independently of the simulator with OpenSSL.
 const PIN: &[u8] = include_bytes!("../../../tests/fixtures/device.cbor");
 
@@ -23,12 +24,18 @@ struct Args {
     first: u64,
     indices: Vec<u16>,
     out: PathBuf,
+    anchor: bool,
 }
 
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let (mut count, mut first, mut out) = (None, None, None);
     let mut indices = Vec::new();
+    let mut anchor = false;
     while let Some(flag) = args.next() {
+        if flag == "--anchor" && !anchor {
+            anchor = true;
+            continue;
+        }
         let value = args.next().ok_or(USAGE)?;
         match flag.as_str() {
             "--count" if count.is_none() => count = Some(value.parse::<u16>().map_err(|_| USAGE)?),
@@ -62,6 +69,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         first,
         indices,
         out: out.ok_or(USAGE)?,
+        anchor,
     })
 }
 
@@ -117,6 +125,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     fs::create_dir(&args.out)
         .map_err(|e| format!("need a fresh directory {}: {e}", args.out.display()))?;
+    if args.anchor {
+        let anchor =
+            BatchAnchor::decode(&archive.evidence).map_err(|e| format!("anchor: {e:?}"))?;
+        fs::write(args.out.join("evidence.cbor"), &archive.evidence)
+            .and_then(|_| fs::write(args.out.join("commit.bin"), anchor.calldata()))
+            .map_err(|e| format!("export anchor: {e}"))?;
+        println!("evidence SHA-256: 0x{}", hex::encode(anchor.evidence_hash));
+    }
     for (n, index) in args.indices.into_iter().enumerate() {
         let proof = archive.proof(index).map_err(|e| format!("proof: {e:?}"))?;
         let dir = if n == 0 {

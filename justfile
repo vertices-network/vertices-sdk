@@ -30,11 +30,16 @@ batch-test:
 # Check the allocation-free core on the host and bare-metal Arm.
 core-check:
     cargo check -p vertices-core --no-default-features
-    cargo check -p vertices-core -p vertices-crypto --no-default-features --target thumbv8m.main-none-eabi
+    cargo check -p vertices-core -p vertices-crypto -p vertices-base --no-default-features --target thumbv8m.main-none-eabi
 
 # Use the compiler supplied by the development shell, without network lookups.
 contract-test:
     base-forge test --root contracts --offline --use "$(command -v solc)"
+
+# Pass Rust-generated calldata through the local Base EVM and check the emitted event.
+anchor-test:
+    cargo build --locked -p vertices-sim -p vertices-verify
+    python3 -B tests/batch_anchor.py "${CARGO_TARGET_DIR:-target}/debug"
 
 # Deploy and exercise every public registry call against a local Base-compatible node.
 contract-smoke:
@@ -57,4 +62,4 @@ deploy-base-sepolia:
     scripts/deploy-base-sepolia.sh
 
 # Execute all repository checks.
-check: rust-check core-check hybrid-interop batch-test contract-test contract-smoke
+check: rust-check core-check hybrid-interop batch-test contract-test anchor-test contract-smoke
