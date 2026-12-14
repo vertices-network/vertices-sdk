@@ -4,6 +4,8 @@
 //! Private keys remain behind these traits. Software signing exists only for
 //! desktop simulation and tests; production backends are hardware adapters.
 
+pub mod hybrid;
+
 #[cfg(feature = "software")]
 pub mod software;
 
@@ -15,6 +17,13 @@ use vertices_core::{
 pub enum Error {
     SigningFailed,
     VerificationFailed,
+    InvalidTrustStore,
+    UnknownEpoch,
+    KeyMismatch,
+    Retired,
+    Revoked,
+    OutsideSequenceRange,
+    ContentMismatch,
     Core(CoreError),
 }
 impl From<CoreError> for Error {
