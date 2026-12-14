@@ -45,6 +45,8 @@ python scripts/run-c6-bench.py --file target/bench-c6-ram/capture.csv
 
 Live progress goes to stderr. Each sample shows the elapsed time, sample number, batch size, build/sign/verify times and evidence size. During quiet periods the runner reports its current stage every five seconds. The 180-second capture timeout starts after the upload, once the port opens.
 
+The runner keeps the same USB serial connection open from the ROM upload through capture. Two `TG0_WDT_HPSYS` resets with `SPI_FAST_FLASH_BOOT` in five seconds stop capture early. Power-cycle the board with BOOT released. Check that the installed firmware starts normally before retrying `--port`. A reset loses the RAM application. If the board loops on a cold boot with no monitor running, investigate flash boot separately.
+
 If you interrupted the monitor and the RAM application is still running, use `python scripts/run-c6-bench.py --listen /dev/cu.usbmodem14401` to reconnect without uploading again. Close any other monitor using that port first.
 
 The firmware repeats the benchmark so the monitor can attach after the download. The script captures one complete round and prints medians, the slowest observed sign, the main task's high-water mark and free heap before and during the run. Press Reset afterward to resume the installed firmware. A failed signature check or incomplete round invalidates the run.
