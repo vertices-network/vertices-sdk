@@ -16,6 +16,27 @@ The [host integration tests](../crates/vertices-crypto-host/tests/hybrid.rs) sig
 
 ## Offline selective disclosure
 
+The simulator signs a header covering five leaves. To check reading 3, the verifier hashes its canonical leaf and combines it with three sibling hashes in the order shown. The proof omits the other four payloads. Low-entropy readings may still be guessable from hashes and known metadata.
+
+```mermaid
+flowchart TD
+    L["Disclosed leaf 3"] --> H3["Hash of leaf 3"]
+    H3 --> H34["Hash of leaves 3–4"]
+    H4["1 · Hash of leaf 4"] --> H34
+    H12["2 · Hash of leaves 1–2"] --> H14["Hash of leaves 1–4"]
+    H34 --> H14
+    H14 --> Root["Reconstructed SHA-384 root"]
+    H5["3 · Hash of leaf 5"] --> Root
+    Root --> Check{"Matches signed root?"}
+    Header["Batch header"] --> Check
+    Header --> Verify["Verify Ed25519 and ML-DSA-65"]
+    Pin["Pinned device keys"] --> Verify
+    classDef sibling fill:#fff1d6,stroke:#9a6400,color:#452d00
+    class H4,H12,H5 sibling
+```
+
+The three highlighted hashes come from the proof. The verifier derives their left or right positions from the index and count. Acceptance requires a matching root, both signatures, a valid enrollment and exact payload and URI hashes. [Base anchoring](batch-anchor.md) adds an optional event check.
+
 Run `just batch-demo` for one proof. To disclose two readings from the same five-reading batch, use a fresh output directory and zero-based indices. The first index goes directly under the output directory. Each additional index gets its own subdirectory.
 
 ```sh

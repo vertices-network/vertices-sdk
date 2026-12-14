@@ -1,6 +1,6 @@
 # Observation publication and verification flow
 
-This diagram shows the trust boundary: storage and transport may be provided by a gateway or network service, but the device signs the evidence that identifies the exact payload and metadata reference.
+This diagram covers the original single-reading registry. For hybrid batches, see [selective disclosure](hybrid.md#offline-selective-disclosure) and the [batch anchoring flow](batch-anchor.md). A gateway can store and transport the bytes. The device signs the evidence identifying the payload and metadata reference.
 
 ```mermaid
 flowchart TD
