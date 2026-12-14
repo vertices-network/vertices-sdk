@@ -2,8 +2,12 @@
   description = "Vertices SDK development environment";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.rust-overlay = {
+    url = "github:oxalica/rust-overlay";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, rust-overlay }:
     let
       systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -11,7 +15,14 @@
     {
       devShells = forAllSystems (system:
         let
-          pkgs = import nixpkgs { inherit system; };
+          pkgs = import nixpkgs {
+            inherit system;
+            overlays = [ rust-overlay.overlays.default ];
+          };
+          rustToolchain = pkgs.rust-bin.stable."1.99.1".minimal.override {
+            extensions = [ "clippy" "rustfmt" "rust-src" ];
+            targets = [ "thumbv8m.main-none-eabi" ];
+          };
           baseFoundrySources = {
             aarch64-darwin = {
               url = "https://github.com/base/base-anvil/releases/download/v1.1.0/foundry_v1.1.0_darwin_arm64.tar.gz";
@@ -54,10 +65,7 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
-              cargo
-              rustc
-              rustfmt
-              clippy
+              rustToolchain
               rust-analyzer
               baseFoundry
               solc

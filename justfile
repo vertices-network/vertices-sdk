@@ -9,6 +9,11 @@ rust-check:
     cargo fmt --all -- --check
     cargo test --workspace
 
+# Check the allocation-free core on the host and bare-metal Arm.
+core-check:
+    cargo check -p vertices-core --no-default-features
+    cargo check -p vertices-core --no-default-features --target thumbv8m.main-none-eabi
+
 # Run Solidity contract tests.
 contract-test:
     base-forge test --root contracts
@@ -34,4 +39,4 @@ deploy-base-sepolia:
     scripts/deploy-base-sepolia.sh
 
 # Execute all repository checks.
-check: rust-check contract-test contract-smoke
+check: rust-check core-check contract-test contract-smoke
