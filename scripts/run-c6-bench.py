@@ -4,7 +4,8 @@ import argparse
 import csv
 import math
 import statistics
-import subprocess
+from contextlib import redirect_stdout
+from threading import Event, Thread
 import sys
 import time
 from pathlib import Path
@@ -66,23 +67,35 @@ def progress(message):
     print(message, file=sys.stderr, flush=True)
 
 
-def upload(port):
+def upload(uart):
+    from esptool import FatalError, load_ram
+    from esptool.targets import ESP32C6ROM
+
     image = BUILD / "vertices_bench.bin"
     if not image.exists() or "CONFIG_APP_BUILD_TYPE_PURE_RAM_APP=y" not in (BUILD / "sdkconfig").read_text().splitlines():
         raise SystemExit("Build the RAM image with just bench-c6 first")
-    progress(f"Loading RAM benchmark on {port}…")
+    progress(f"Loading RAM benchmark on {uart.port}…")
     start = time.monotonic()
-    with subprocess.Popen([sys.executable, "-m", "esptool", "--chip", "esp32c6",
-                           "--port", port, "--no-stub", "load-ram", image],
-                          stdout=sys.stderr) as loader:
-        while True:
-            try:
-                status = loader.wait(timeout=5)
-                break
-            except subprocess.TimeoutExpired:
-                progress(f"[{time.monotonic() - start:5.1f}s] Waiting for esptool to finish the RAM upload…")
-        if status:
-            raise SystemExit(f"esptool exited with status {status}. Capture did not start.")
+    finished = Event()
+
+    def heartbeat():
+        while not finished.wait(5):
+            progress(f"[{time.monotonic() - start:5.1f}s] Waiting for esptool to finish the RAM upload…")
+
+    worker = Thread(target=heartbeat, daemon=True)
+    worker.start()
+    try:
+        # Keep the same serial handle through MEM_END and the first console
+        # bytes. Reopening the USB port can change DTR/RTS or lose boot logs.
+        with redirect_stdout(sys.stderr):
+            rom = ESP32C6ROM(uart)
+            rom.connect()
+            load_ram(rom, str(image))
+    except FatalError as error:
+        raise SystemExit(f"RAM upload failed: {error}") from error
+    finally:
+        finished.set()
+        worker.join()
 
 
 def read_round(uart, clock=time.monotonic):
@@ -90,6 +103,7 @@ def read_round(uart, clock=time.monotonic):
     start = clock()
     last_update = start
     joined_midway = False
+    last_watchdog = None
     progress(f"Listening on {uart.port} for a full round ({TOTAL} samples, {TIMEOUT}s timeout)…")
     while clock() - start < TIMEOUT:
         line = uart.readline().decode("ascii", "replace").strip()
@@ -101,6 +115,20 @@ def read_round(uart, clock=time.monotonic):
                 state = f"{len(lines)-1}/{TOTAL} samples" if lines else "waiting for a start marker"
                 progress(f"{prefix} No new serial output, {state} ({max(0, TIMEOUT-elapsed):.0f}s left).")
                 last_update = now
+            continue
+
+        if line.startswith("rst:") and "SPI_FAST_FLASH_BOOT" in line:
+            last_update = now
+            lines = []
+            joined_midway = False
+            progress(f"{prefix} Device: {line!r}")
+            if "TG0_WDT_HPSYS" in line:
+                if last_watchdog is not None and now - last_watchdog < 5:
+                    raise SystemExit(
+                        "Repeated TG0 watchdog resets during SPI flash boot. "
+                        "Disconnect power, reconnect with BOOT released, then retry --port."
+                    )
+                last_watchdog = now
             continue
 
         tag, *fields = line.split(",")
@@ -115,6 +143,7 @@ def read_round(uart, clock=time.monotonic):
             if lines:
                 progress(f"{prefix} Discarding incomplete round ({len(lines)-1}/{TOTAL}).")
             lines = [line]
+            last_watchdog = None
             mhz, stack = fields
             progress(f"{prefix} Round started at {mhz} MHz with {stack} B of task stack.")
         elif tag == "sample" and len(fields) == 5 and all(v.isdecimal() for v in fields):
@@ -139,12 +168,12 @@ def read_round(uart, clock=time.monotonic):
 
 def capture(port, *, load):
     import serial
-    if load:
-        upload(port)
     with serial.Serial(port=None, baudrate=115200, timeout=1) as uart:
         uart.dtr = uart.rts = False
         uart.port = port
         uart.open()
+        if load:
+            upload(uart)
         lines = read_round(uart)
     summarize(lines)
     BUILD.mkdir(parents=True, exist_ok=True)
