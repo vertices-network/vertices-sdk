@@ -40,7 +40,7 @@ Run `just anchor-test` to send the simulator's calldata to a local Base Forge EV
 
 ## Evaluate embedded targets
 
-Run `just bench-host` for hybrid timing, storage and disclosure sizes. The [embedded guide](docs/embedded.md) includes the ESP32-C6 RAM-only benchmark, RV32 emulation, Cortex-M33 build and experimental SE050 adapter.
+Run `just bench-host` for hybrid timing, storage and disclosure sizes. See the [ESP32-C6-Pico measurements](docs/embedded.md#esp32-c6-pico-measurements) for on-board latency and memory use, the RAM-only benchmark, RV32 emulation, Cortex-M33 build and experimental SE050 adapter.
 
 ## Check the Merkle primitives
 
