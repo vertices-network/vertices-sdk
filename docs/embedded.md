@@ -1,8 +1,41 @@
 # Embedded feasibility
 
-**Keep the ESP32-C6-Pico for the prototype.** The board completed all 36 hybrid signing and verification cycles at 160 MHz. For a 1 Hz sensor, keep the 60-second flush deadline and run signing separately from sampling. The slowest observed signature took 669 ms. The next test should include the radio and persistent storage.
+**Keep the ESP32-C6-Pico for the prototype.** Try full-memory ML-DSA in the next build with Wi-Fi, TLS and persistent storage. The median signing speedup was 2.126×, with about 51 KiB of extra peak task stack use. Keep the reduced-RAM option for tighter memory budgets. For a 1 Hz sensor, keep the 60-second flush deadline and run signing separately from sampling.
 
 ## ESP32-C6-Pico measurements
+
+### Paired signing comparison
+
+The [paired capture](../benchmarks/results/esp32-c6-pico-160mhz-compare.csv) records a 22-second RAM-only run at 160 MHz on 14 December 2026. Both configurations verified all 36 samples and produced matching evidence digests for every pair. The [comparison procedure](#compare-ml-dsa-memory-configurations) fixes the keys, batch and signing randomness for each pair.
+
+| Measurement | Reduced RAM | Full |
+| --- | ---: | ---: |
+| Median hybrid signing time | 245.154 ms | 114.823 ms |
+| Slowest observed hybrid signature | 714.829 ms | 244.079 ms |
+| Median hybrid verification time | 61.048 ms | 60.831 ms |
+| Peak main task stack through each phase | 39,284 B | 91,492 B |
+
+Full-memory signing was faster in **36 of 36 pairs**. The median of the individual speedups was **2.126×**, ranging from 1.059× to 2.929×. The same trial was slowest in both modes. Its signing time fell by 470.750 ms. These observations do not establish an upper bound. Verification changed little at 1.004×.
+
+| Readings | Median paired signing speedup | Reduced total ms | Full total ms |
+| ---: | ---: | ---: | ---: |
+| 1 | 2.072× | 288.245 | 170.727 |
+| 5 | 2.068× | 297.381 | 176.670 |
+| 64 | 2.181× | 352.318 | 213.183 |
+| 256 | 2.184× | 456.894 | 315.613 |
+
+Each total is the median of nine per-sample sums of build, sign and verify times. At 64 readings, close to a minute at 1 Hz, the full implementation saved about 139 ms per batch. At 256 readings, building the batch alone took 138 ms, longer than the median full-memory signing time.
+
+The comparison reserved 131,072 B of stack and left 39,580 B unused at peak. Starting and minimum free heap both measured 144,180 B. The **52,208 B** increase in observed stack use matches the QEMU difference. The comparison image contains both implementations and reserves a larger stack than the baseline, so the difference in free heap between images cannot isolate the cost of switching modes.
+
+Replay both captures without a board.
+
+```sh
+python3 scripts/run-c6-bench.py --file benchmarks/results/esp32-c6-pico-160mhz-compare.csv
+python3 scripts/run-c6-bench.py --file benchmarks/results/esp32-c6-pico-160mhz.csv
+```
+
+### Randomized reduced-RAM baseline
 
 The [raw capture](../benchmarks/results/esp32-c6-pico-160mhz.csv) contains nine samples per batch size from one RAM-only run on 14 December 2026. Both Ed25519 and ML-DSA-65 ran in software. Each cycle built a fresh batch, signed one header and verified both signatures against the pinned enrollment.
 
@@ -17,15 +50,9 @@ Build, sign and verify are medians. Total is the median of the three timed phase
 
 Across all 36 cycles, verification stayed between 61.039 and 61.250 ms. Signing ranged from 69.943 to 669.238 ms, with a median of 146.029 ms. Randomized ML-DSA signing can require several attempts. Nine samples per group cannot establish a worst case or show that a larger batch signs faster. At 10 Hz, the longest observed sign spans almost seven sample periods. Keep acquiring readings while the previous header is being signed.
 
-Replay the recorded round without a board.
-
-```sh
-python3 scripts/run-c6-bench.py --file benchmarks/results/esp32-c6-pico-160mhz.csv
-```
-
 ## Memory and execution
 
-The [Waveshare ESP32-C6-Pico](https://docs.waveshare.com/ESP32-C6-Pico) has 512 KiB of high-performance SRAM and 4 MiB of flash. The benchmark configures the CPU for 160 MHz and reserves 64 KiB for the FreeRTOS main task. The benchmark excludes Wi-Fi, TLS, a persistent MCU spool and external key transport.
+The [Waveshare ESP32-C6-Pico](https://docs.waveshare.com/ESP32-C6-Pico) has 512 KiB of high-performance SRAM and 4 MiB of flash. The standalone reduced-RAM benchmark configures the CPU for 160 MHz and reserves 64 KiB for the FreeRTOS main task. The benchmark excludes Wi-Fi, TLS, a persistent MCU spool and external key transport.
 
 | Measurement | Result | Scope |
 | --- | ---: | --- |
@@ -38,7 +65,7 @@ The [Waveshare ESP32-C6-Pico](https://docs.waveshare.com/ESP32-C6-Pico) has 512 
 | Energy per batch | Pending | External voltage/current trace required |
 | Cortex-M33 | Static library compiled | No STM32U5 board run |
 
-The board used 292 B less stack than the QEMU run. Keep the 64 KiB reservation until measurements include the rest of the application. Equal starting and minimum free heap readings show no observed drop during this round. They do not measure startup allocations.
+The board used 292 B less stack than the QEMU run. The 64 KiB reservation fits the reduced-RAM run. The full implementation exceeded that budget by 25,956 B in the comparison. Equal starting and minimum free heap readings show no observed drop during this round. They do not measure startup allocations.
 
 The QEMU run uses the same RISC-V Rust library and C arithmetic as the C6 build. It checks all four evidence sizes with reproducible test randomness. It omits ESP-IDF, FreeRTOS, interrupts, peripherals and real entropy. Its stack watermark is an observed value, not a worst-case bound. The portable crypto path uses fixed buffers. FreeRTOS, logging and the heap instrumentation have separate runtime costs.
 
