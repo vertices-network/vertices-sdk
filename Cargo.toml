@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "crates/vertices-core",
+  "crates/vertices-spool",
   "crates/vertices-crypto",
   "crates/vertices-c-ffi",
   "crates/vertices-crypto-platform",

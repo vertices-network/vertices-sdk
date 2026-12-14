@@ -7,6 +7,7 @@ The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C calle
 ## What this repository provides
 
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
+- `vertices-spool` stores canonical leaves and sealed evidence in a [recoverable host journal](docs/batch.md#batch-lifecycle-and-host-recovery). It requires a trusted external checkpoint.
 - `vertices-crypto`: hardware-agnostic signing interfaces, with a software signer for local development.
 - `VerticesAttestationRegistry`: a Solidity registry for device authorization, contiguous observation sequencing, key rotation, and commitment events.
 - `vertices-sim` and `vertices-verify`: a deterministic reference device and an independent verification CLI.
@@ -33,7 +34,7 @@ The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion
 Run the host tests and bare-metal checks independently of Base inside `nix develop`. The shell includes the `thumbv8m.main-none-eabi` target.
 
 ```sh
-cargo test -p vertices-core
+cargo test -p vertices-core -p vertices-spool
 just core-check
 ```
 
