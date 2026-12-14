@@ -331,6 +331,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "vertices-bench"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "ed25519-dalek",
+ "tiny-keccak",
+ "vertices-core",
+ "vertices-crypto",
+ "vertices-crypto-host",
+ "vertices-spool",
+]
+
+[[package]]
 name = "vertices-c-ffi"
 version = "0.1.0"
 dependencies = [

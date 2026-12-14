@@ -38,6 +38,10 @@ See the [offline walkthrough](docs/hybrid.md#offline-selective-disclosure) for m
 
 Run `just anchor-test` to send the simulator's calldata to a local Base Forge EVM and compare the emitted event with two independently verified disclosures. The [anchoring diagram and guide](docs/batch-anchor.md) cover the one-way registry cutover, evidence retention and chain reorganizations. This test needs no public deployment, RPC endpoint or wallet.
 
+## Evaluate embedded targets
+
+Run `just bench-host` for hybrid timing, storage and disclosure sizes. The [embedded guide](docs/embedded.md) includes the ESP32-C6 RAM-only benchmark, RV32 emulation, Cortex-M33 build and experimental SE050 adapter.
+
 ## Check the Merkle primitives
 
 The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The accumulator occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves to generate proofs and authenticate the count alongside the root.

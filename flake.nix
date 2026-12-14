@@ -21,7 +21,7 @@
           };
           rustToolchain = pkgs.rust-bin.stable."1.99.1".minimal.override {
             extensions = [ "clippy" "rustfmt" "rust-src" ];
-            targets = [ "thumbv8m.main-none-eabi" ];
+            targets = [ "thumbv8m.main-none-eabi" "riscv32imac-unknown-none-elf" ];
           };
           baseFoundrySources = {
             aarch64-darwin = {

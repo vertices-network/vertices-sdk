@@ -61,5 +61,26 @@ contract-integration-base-sepolia:
 deploy-base-sepolia:
     scripts/deploy-base-sepolia.sh
 
+# Exercise the portable ML-DSA implementation and report on-disk and wire sizes.
+bench-host:
+    python3 -B tests/c6_capture.py
+    scripts/bench-embedded.sh host
+
+# Build the ESP32-C6 RAM application in an activated ESP-IDF environment.
+bench-c6:
+    scripts/bench-embedded.sh ram
+
+# Build the normal application image for sizing only. Never writes to the board.
+bench-c6-size:
+    scripts/bench-embedded.sh flash
+
+# Run the portable RV32 library under QEMU with a painted stack.
+bench-rv32:
+    scripts/bench-embedded.sh rv32
+
+# Cross-compile the static library with a Cortex-M33 toolchain.
+bench-m33:
+    scripts/bench-embedded.sh m33
+
 # Execute all repository checks.
-check: rust-check core-check hybrid-interop batch-test contract-test anchor-test contract-smoke
+check: rust-check core-check hybrid-interop batch-test bench-host contract-test anchor-test contract-smoke
