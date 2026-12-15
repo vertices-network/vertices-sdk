@@ -21,6 +21,15 @@ The verifier obtains enrollment from an authenticated provisioning channel. A ga
 
 Finish the old batch before changing keys. Retired epochs can authenticate historical readings within their final range. Revoking an epoch rejects all its readings. Protect the current pin and sequence checkpoint against rollback. Follow the [enrollment procedure](hybrid.md#pin-a-record) for recovery.
 
+## Recovery and liveness
+
+The [NOR profile](batch.md#power-loss-on-nor-flash) stores plaintext readings
+and requires a separate protected cursor. A digest identifies evidence but
+cannot authenticate a sender or an acknowledgement. The [local simulator](quickstart.md#watch-a-power-cut)
+uses public fixture keys, a local pipe and a session-only duplicate check.
+Its heartbeat and pending readings are operational signals. Only accept
+evidence after verifying both signatures, inclusion and sequence policy.
+
 ## Before deployment
 
 Keep simulator keys out of deployed trust stores. Reject unsupported suites without fallback. Archive the exact signed bytes for retries and protect the external checkpoint. Low-entropy measurements can be guessed from hashes. Encrypt sensitive payloads and control access to metadata. Review [provider limitations](hybrid.md#provider-choice-and-limits) and [firmware release checks](embedded.md#key-handling-and-release-gates).

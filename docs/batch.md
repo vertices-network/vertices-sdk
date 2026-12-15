@@ -55,3 +55,55 @@ The core borrows signatures and uses caller-owned output buffers. Discard partia
 4. Publish only the bytes returned by `pending_publication`. Reuse them after failures. Acknowledge the SHA-384 digest of those exact bytes after confirmation. The receiver must handle repeat deliveries if a crash interrupts acknowledgement. The next batch can then start. Retrieve historical leaves and evidence by starting sequence with `archived_batch`.
 
 The journal writes a big-endian u16 length followed by a tagged record, syncs the file and advances the trusted checkpoint. The digest chain covers the previous digest and the complete tagged record. Reopening checks every record and freezes a partially collected batch because elapsed monotonic time cannot be recovered. An interrupted write, checkpoint mismatch or rollback blocks further processing until trusted recovery. The journal retains the entire history and scans it on open and archive lookup. Plan storage capacity accordingly.
+
+## Power loss on NOR flash
+
+Use [FlashJournal](../crates/vertices-spool/src/flash.rs) from
+`vertices-spool` with `default-features = false` for a single pending batch
+without a heap. The host file journal above retains history. This smaller
+profile releases the last batch on acknowledgement. Both use the same
+sequence, deadline, key rotation and frozen-header rules.
+
+Supply an exclusive `embedded_storage::nor_flash::NorFlash` partition and
+an independent `CursorStore`. Provision `Cursor::initial(device, first)`
+once. On boot call `FlashJournal::open` with the original device ID and a
+positive monotonic deadline. Never reset a missing cursor from flash.
+
+| Power cut | Action on reboot |
+| --- | --- |
+| During a slot write | Ignore the uncommitted tail. Freeze any committed prefix. |
+| During signing or evidence programming | Reconstruct the frozen header from committed slots and sign again. |
+| After a successful seal, before delivery confirmation | Resend the exact bytes from `pending_publication()`. |
+| During acknowledgement | The cursor either still references those bytes or has advanced to the next sequence. |
+| Missing checkpoint, mismatched digest or unreadable committed data | Halt and investigate. Never guess a sequence. |
+
+1. If publication is pending, retry it first. Otherwise, a nonzero `count()`
+   on reopen means `flush()` returns the header to sign. Use the original
+   keys. No monotonic clock continuity is assumed across resets.
+2. Collect with `next_sequence()`. Pass the leaf, keys, monotonic seconds,
+   payload and URI to `append`. Release the sample only after success.
+   Flush when it returns true or when `poll` reports a deadline or key change.
+   After an ambiguous write failure, reopen before deciding what committed.
+3. Sign the frozen header, verify the signatures and call `seal`. The journal
+   checks header binding. Use `reading(index)` to retrieve original bytes and
+   rebuild disclosures. Retain everything the receiver needs before ACK.
+4. Only call `acknowledge` with the SHA-384 digest of the exact evidence
+   after authenticated delivery confirmation. This frees space for the next
+   batch. `next_sequence() == None` indicates sequence exhaustion.
+
+### Flash budget
+
+Each 256-byte slot holds timestamp, codec, key identity and lengths, with
+**188 bytes total** for payload and URI. The cursor supplies device ID and
+sequence range. The first erase region holds up to 3,541 bytes of evidence
+rounded up to a 16-byte boundary and then to whole erase units. With 4 KiB
+sectors, 8 KiB stores 16 readings and a seal. 68 KiB stores 256 and a seal.
+The partition size must be a whole number of erase units, each a multiple of
+256 bytes. Read and write granularities must divide 16 bytes.
+
+The external cursor must atomically compare and advance, survive power loss
+and resist rollback. It commits once per reading, once on sealing and once
+on acknowledgement. The digest covers committed slots and the sealed bytes.
+Reserve a wear budget for these writes and the repeated seal-sector erases.
+This profile uses backpressure while a sealed batch awaits ACK. It does not
+archive old batches, encrypt slots or implement wear levelling.

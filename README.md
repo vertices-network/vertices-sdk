@@ -38,7 +38,7 @@ absolute URLs. The organization website stays in its own repository.
 ## What this repository provides
 
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
-- `vertices-spool` stores canonical leaves and sealed evidence in a [recoverable host journal](docs/batch.md#batch-lifecycle-and-host-recovery). It requires a trusted external checkpoint.
+- `vertices-spool` provides a [host journal](docs/batch.md#batch-lifecycle-and-host-recovery) and a [bounded NOR journal](docs/batch.md#power-loss-on-nor-flash) for `no_std` devices. Both require a trusted external checkpoint.
 - `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
 - `vertices-crypto-portable` provides an experimental `no_std` ML-DSA-65 signer and hybrid verifier with [selectable RAM usage](docs/embedded.md#select-an-sdk-memory-mode).
 - `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.
@@ -59,6 +59,14 @@ just check
 The host requires Nix with flakes enabled. The flake pins and installs Base Foundry (`base-forge`, `base-cast`, and `base-anvil`) alongside Rust and Solidity, so no machine-level Foundry installation is required. On macOS, install Nix using your organization’s approved installer, then restart the terminal before running the commands above.
 
 `just check` also starts a disposable local Base node, deploys the original single-reading registry to it, and runs the full device lifecycle: registration, state reads, observation commitment, both key rotations, and revocation. This gives CI a real deploy-and-interact check without spending testnet funds.
+
+## Watch a sensor recover
+
+Run `just live` inside the development shell and open `http://127.0.0.1:8765/`.
+Watch a simulated POSIX node sign readings, select a leaf to trace its Merkle
+path, then cut power or drop the next acknowledgement. See the [walkthrough](docs/quickstart.md#watch-a-power-cut)
+and [platform boundary](platforms/README.md). Run `just recovery-test live-test`
+to exercise simulated NOR failures and actual process restarts.
 
 ## Verify one reading from a batch
 
