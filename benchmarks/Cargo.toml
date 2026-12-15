@@ -5,23 +5,37 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
-[lib]
-crate-type = ["rlib", "staticlib"]
-
 [[bin]]
 name = "bench-host"
 path = "src/host.rs"
 required-features = ["portable"]
 
+[[bin]]
+name = "bench-posix"
+path = "src/posix.rs"
+required-features = ["compare"]
+
+[[bin]]
+name = "bench-embassy"
+path = "src/embassy.rs"
+required-features = ["embassy"]
+
 [features]
+embassy = ["compare", "dep:embassy-time", "dep:embassy-executor"]
 compare = ["portable", "vertices-crypto-portable/full-ram"]
-portable = ["dep:vertices-crypto-portable", "vertices-crypto/software"]
+portable = ["dep:embassy-futures", "dep:vertices-crypto-portable", "vertices-crypto/software"]
 
 [dependencies]
+embassy-futures = { version = "0.1.2", optional = true }
 vertices-core = { path = "../crates/vertices-core" }
 vertices-crypto = { path = "../crates/vertices-crypto" }
 vertices-crypto-portable = { path = "../crates/vertices-crypto-portable", optional = true }
 
+[target.'cfg(target_os = "none")'.dependencies]
+embassy-time = { version = "0.5.1", optional = true }
+
 [target.'cfg(not(target_os = "none"))'.dependencies]
+embassy-time = { version = "0.5.1", optional = true, features = ["std"] }
+embassy-executor = { version = "0.9.1", optional = true, features = ["arch-std", "executor-thread"] }
 vertices-crypto-host = { path = "../crates/vertices-crypto-host" }
 vertices-spool = { path = "../crates/vertices-spool" }

@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
-"""Load only the RAM benchmark, capture one complete round and print medians."""
+"""Validate one benchmark round from a file, stdin or serial console and print medians."""
 import argparse
 import csv
 import math
 import statistics
-from contextlib import redirect_stdout
-from threading import Event, Thread
 import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "target/bench-c6-ram"
-COMPARE_BUILD = ROOT / "target/bench-c6-compare"
 MODES = ("reduced", "full")
 SIZES = {1: 3527, 5: 3527, 64: 3528, 256: 3529}
 COUNTS = (1, 5, 64, 256)
@@ -27,10 +22,11 @@ def summarize_pairs(samples, stack, remaining):
         index = i % TOTAL
         if (tag != "sample" or mode != MODES[i // TOTAL] or int(trial) != index
                 or int(n) != COUNTS[index // 9] or int(size) != SIZES[int(n)]
-                or min(int(build), int(sign), int(verify)) <= 0
-                or not 0 < remaining <= int(unused) <= stack):
+                or int(build) < 0 or min(int(sign), int(verify)) <= 0
+                or (stack is None and unused != "-")
+                or (stack is not None and not 0 < remaining <= int(unused) <= stack)):
             raise ValueError(f"invalid paired sample {i}: {line}")
-        groups[mode].append((int(sign), int(verify), stack - int(unused)))
+        groups[mode].append((int(sign), int(verify), stack - int(unused) if stack is not None else "-"))
 
     print("mode,sign_median_us,sign_max_us,verify_median_us,cumulative_stack_B")
     for mode, group in groups.items():
@@ -44,17 +40,29 @@ def summarize_pairs(samples, stack, remaining):
 
 def summarize(lines):
     start, *samples, done = lines
-    tag, mhz, stack, *suffix = start.split(",")
-    if tag != "start" or suffix not in ([], ["compare"]):
+    tag, platform, stack, *suffix = start.split(",")
+    if tag != "start" or not platform or suffix not in ([], ["compare"]):
         raise ValueError(start)
     total = TOTAL * (2 if suffix else 1)
     tag, status, remaining, free, minimum = done.split(",")
     if tag != "done" or int(status) or len(samples) != total:
         raise ValueError(f"incomplete benchmark or failed verification: {done}")
-    print(f"C6 {mhz} MHz, peak task stack {int(stack)-int(remaining)}/{stack} B, "
-          f"free heap {free} B, minimum {minimum} B")
+    if platform.isdecimal():
+        platform += " MHz"
+    if stack == remaining == "-":
+        stack = remaining = None
+        print(platform)
+    else:
+        stack, remaining = int(stack), int(remaining)
+        if not 0 < remaining <= stack:
+            raise ValueError(f"invalid stack measurement: {done}")
+        print(f"{platform}, peak task stack {stack-remaining}/{stack} B")
+    if (free, minimum) != ("-", "-"):
+        if not 0 <= int(minimum) <= int(free):
+            raise ValueError(f"invalid heap measurement: {done}")
+        print(f"free heap {free} B, minimum {minimum} B")
     if suffix:
-        return summarize_pairs(samples, int(stack), int(remaining))
+        return summarize_pairs(samples, stack, remaining)
     rows = {n: [] for n in COUNTS}
     for line in samples:
         tag, n, build, sign, verify, size = line.split(",")
@@ -96,45 +104,12 @@ def progress(message):
     print(message, file=sys.stderr, flush=True)
 
 
-def upload(uart, build):
-    from esptool import FatalError, load_ram
-    from esptool.targets import ESP32C6ROM
-
-    image = build / "vertices_bench.bin"
-    if not image.exists() or "CONFIG_APP_BUILD_TYPE_PURE_RAM_APP=y" not in (build / "sdkconfig").read_text().splitlines():
-        recipe = "bench-c6-compare" if build == COMPARE_BUILD else "bench-c6"
-        raise SystemExit(f"Build the RAM image with just {recipe} first")
-    progress(f"Loading RAM benchmark on {uart.port}…")
-    start = time.monotonic()
-    finished = Event()
-
-    def heartbeat():
-        while not finished.wait(5):
-            progress(f"[{time.monotonic() - start:5.1f}s] Waiting for esptool to finish the RAM upload…")
-
-    worker = Thread(target=heartbeat, daemon=True)
-    worker.start()
-    try:
-        # Keep the same serial handle through MEM_END and the first console
-        # bytes. Reopening the USB port can change DTR/RTS or lose boot logs.
-        with redirect_stdout(sys.stderr):
-            rom = ESP32C6ROM(uart)
-            rom.connect()
-            load_ram(rom, str(image))
-    except FatalError as error:
-        raise SystemExit(f"RAM upload failed: {error}") from error
-    finally:
-        finished.set()
-        worker.join()
-
-
 def read_round(uart, clock=time.monotonic, *, compare=False):
     total = TOTAL * (2 if compare else 1)
     lines = []
     start = clock()
     last_update = start
     joined_midway = False
-    last_watchdog = None
     progress(f"Listening on {uart.port} for a full round ({total} samples, {TIMEOUT}s timeout)…")
     while clock() - start < TIMEOUT:
         line = uart.readline().decode("ascii", "replace").strip()
@@ -148,20 +123,6 @@ def read_round(uart, clock=time.monotonic, *, compare=False):
                 last_update = now
             continue
 
-        if line.startswith("rst:") and "SPI_FAST_FLASH_BOOT" in line:
-            last_update = now
-            lines = []
-            joined_midway = False
-            progress(f"{prefix} Device: {line!r}")
-            if "TG0_WDT_HPSYS" in line:
-                if last_watchdog is not None and now - last_watchdog < 5:
-                    raise SystemExit(
-                        "Repeated TG0 watchdog resets during SPI flash boot. "
-                        "Disconnect power, reconnect with BOOT released, then retry --port."
-                    )
-                last_watchdog = now
-            continue
-
         tag, *fields = line.split(",")
         if tag in ("sample", "done") and not lines:
             if not joined_midway or now - last_update >= 5:
@@ -170,15 +131,13 @@ def read_round(uart, clock=time.monotonic, *, compare=False):
                 last_update = now
             continue
         last_update = now
-        if tag == "start" and len(fields) >= 2 and all(v.isdecimal() for v in fields[:2]):
+        if tag == "start" and len(fields) >= 2 and fields[0] and (fields[1].isdecimal() or fields[1] == "-"):
             if fields[2:] != (["compare"] if compare else []):
-                raise SystemExit("Unexpected benchmark mode. Check --compare and the loaded RAM image.")
+                raise SystemExit("Unexpected benchmark mode. Check --compare and the running benchmark.")
             if lines:
                 progress(f"{prefix} Discarding incomplete round ({len(lines)-1}/{total}).")
             lines = [line]
-            last_watchdog = None
-            mhz, stack = fields[:2]
-            progress(f"{prefix} Round started at {mhz} MHz with {stack} B of task stack.")
+            progress(f"{prefix} Round started on {fields[0]}.")
         elif tag == "sample":
             label = ""
             if compare and len(fields) == 8 and fields[0] in MODES:
@@ -206,40 +165,48 @@ def read_round(uart, clock=time.monotonic, *, compare=False):
     raise SystemExit(f"Capture timed out after {TIMEOUT}s ({state}).")
 
 
-def capture(port, *, load, compare=False):
-    import serial
-    build = COMPARE_BUILD if compare else BUILD
-    with serial.Serial(port=None, baudrate=115200, timeout=1) as uart:
-        uart.dtr = uart.rts = False
-        uart.port = port
-        uart.open()
-        if load:
-            upload(uart, build)
-        lines = read_round(uart, compare=compare)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--listen", metavar="PORT", help="Read a running serial console at 115200 baud")
+    source.add_argument("--file", help="CSV capture or - for stdin")
+    source.add_argument("--energy", type=Path, help="Integrate one gated time_us,voltage_v,current_ma CSV")
+    parser.add_argument("--compare", action="store_true", help="Expect a paired serial run")
+    parser.add_argument("--out", type=Path, help="Save validated CSV")
+    args = parser.parse_args()
+    if args.compare and not args.listen:
+        parser.error("--compare requires --listen. Saved captures are detected automatically.")
+    if args.energy:
+        return energy(args.energy)
+    if args.file:
+        lines = []
+        stream = sys.stdin if args.file == "-" else Path(args.file).read_text().splitlines()
+        for raw in stream:
+            line = raw.strip()
+            if not lines and not line.startswith("start,"):
+                continue  # Ignore console boot logs.
+            if line:
+                if stream is sys.stdin and line.startswith("sample,") and len(lines) % 9 == 0:
+                    progress(f"{lines[0].split(',')[1]}: {len(lines)} trials completed")
+                lines.append(line)
+    else:
+        import serial
+        with serial.Serial(port=None, baudrate=115200, timeout=1) as uart:
+            uart.dtr = uart.rts = False
+            uart.port = args.listen
+            uart.open()
+            lines = read_round(uart, compare=args.compare)
     summarize(lines)
-    build.mkdir(parents=True, exist_ok=True)
-    path = build / "capture.csv"
-    path.write_text("\n".join(lines) + "\n")
-    progress(f"Saved {path}")
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text("\n".join(lines) + "\n")
+        progress(f"Saved {args.out}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--port", help="ESP32-C6 USB serial port. Resets the running application.")
-    source.add_argument("--listen", metavar="PORT", help="Listen to a running benchmark without reloading RAM")
-    source.add_argument("--file", type=Path, help="Summarize a saved capture without opening a device")
-    source.add_argument("--energy", type=Path, help="Integrate one gated time_us,voltage_v,current_ma CSV")
-    parser.add_argument("--compare", action="store_true", help="Use the paired reduced/full RAM image")
-    args = parser.parse_args()
-    if args.compare and not (args.port or args.listen):
-        parser.error("--compare requires --port or --listen. Saved captures are detected automatically.")
-    if args.energy:
-        energy(args.energy)
-    elif args.file:
-        summarize(args.file.read_text().splitlines())
-    else:
-        try:
-            capture(args.port or args.listen, load=bool(args.port), compare=args.compare)
-        except KeyboardInterrupt:
-            raise SystemExit("Benchmark interrupted.") from None
+    try:
+        main()
+    except (ValueError, OSError) as exc:
+        sys.exit(f"Invalid benchmark capture: {exc}")
+    except KeyboardInterrupt:
+        sys.exit("Benchmark interrupted.")

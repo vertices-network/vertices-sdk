@@ -2,6 +2,9 @@ include_guard(GLOBAL)
 
 # Import this directory with `add_subdirectory()` from a CMake application, then
 # link its C-facing protocol adapter as `vertices::c_ffi`.
+if(DEFINED ZEPHYR_BASE)
+    include("${CMAKE_CURRENT_LIST_DIR}/zephyr-target.cmake")
+endif()
 if(NOT DEFINED VERTICES_RUST_TARGET OR VERTICES_RUST_TARGET STREQUAL "")
     message(FATAL_ERROR
         "VERTICES_RUST_TARGET is required; set it before adding vertices-sdk/crates")
@@ -13,11 +16,16 @@ set(VERTICES_RUST_TARGET_DIR "${CMAKE_BINARY_DIR}/rust-target" CACHE PATH
 set(VERTICES_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
 # Existing singleton-only consumers need no C crypto toolchain.
 set(vertices_ffi_features)
+set(vertices_c_env)
 set(vertices_ffi_dir "${VERTICES_RUST_TARGET_DIR}")
 if(VERTICES_BATCH_RAM)
     if(NOT VERTICES_BATCH_RAM MATCHES "^(reduced|full)$")
         message(FATAL_ERROR "VERTICES_BATCH_RAM must be reduced or full")
     endif()
+    # Use the application's cross toolchain for the portable C arithmetic.
+    string(REPLACE "-" "_" vertices_cc_target "${VERTICES_RUST_TARGET}")
+    list(APPEND vertices_c_env "CC_${vertices_cc_target}=${CMAKE_C_COMPILER}"
+                             "AR_${vertices_cc_target}=${CMAKE_AR}")
     list(APPEND vertices_ffi_features --features "hybrid-${VERTICES_BATCH_RAM}")
     # Separate outputs prevent reusing the wrong archive after menuconfig changes.
     set(vertices_ffi_dir "${VERTICES_RUST_TARGET_DIR}/${VERTICES_BATCH_RAM}")
@@ -35,7 +43,7 @@ file(GLOB_RECURSE VERTICES_RUST_SOURCES
 
 add_custom_command(
     OUTPUT "${VERTICES_C_FFI_ARCHIVE}"
-    COMMAND ${CMAKE_COMMAND} -E env "CARGO_TARGET_DIR=${vertices_ffi_dir}"
+    COMMAND ${CMAKE_COMMAND} -E env "CARGO_TARGET_DIR=${vertices_ffi_dir}" ${vertices_c_env}
         cargo build --locked --release --target ${VERTICES_RUST_TARGET}
         --package vertices-c-ffi ${vertices_ffi_features}
     WORKING_DIRECTORY "${VERTICES_SDK_DIR}"
@@ -49,6 +57,7 @@ add_custom_command(
             "${CMAKE_CURRENT_LIST_DIR}/vertices-core/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/Cargo.toml"
+    VERBATIM
     COMMENT "Building Vertices Rust C ABI library for ${VERTICES_RUST_TARGET}")
 
 add_custom_target(vertices_c_ffi_archive DEPENDS "${VERTICES_C_FFI_ARCHIVE}")

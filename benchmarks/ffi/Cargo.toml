@@ -1,0 +1,16 @@
+[package]
+name = "vertices-bench-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[features]
+compare = ["vertices-bench/compare"]
+
+[dependencies]
+vertices-bench = { path = "..", features = ["portable"] }
+vertices-crypto = { path = "../../crates/vertices-crypto", features = ["software"] }

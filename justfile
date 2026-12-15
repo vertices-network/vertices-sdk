@@ -69,26 +69,26 @@ portable-test:
     cargo test --locked -p vertices-c-ffi --features hybrid-reduced
     cargo test --locked -p vertices-c-ffi --features hybrid-full
 
-# Exercise the portable ML-DSA implementation and report on-disk and wire sizes.
+# Verify evidence independently and report storage and disclosure sizes.
 bench-host:
-    python3 -B tests/c6_capture.py
+    python3 -B tests/bench_capture.py
     scripts/bench-embedded.sh host
 
-# Build the ESP32-C6 RAM application in an activated ESP-IDF environment.
-bench-c6:
-    scripts/bench-embedded.sh ram
+# Compare both RAM modes using the host monotonic clock.
+bench-posix:
+    scripts/bench-embedded.sh posix
 
-# Build a RAM-only paired comparison of both ML-DSA memory configurations.
-bench-c6-compare:
-    scripts/bench-embedded.sh compare
+# Run the Rust async workload with the Embassy host executor and clock.
+bench-embassy:
+    scripts/bench-embedded.sh embassy
+
+# Build and run the Zephyr application on qemu_riscv32.
+bench-zephyr:
+    scripts/bench-embedded.sh zephyr
 
 # Run both configurations with the same public signing inputs in QEMU.
 bench-rv32-compare:
     scripts/bench-embedded.sh rv32-compare
-
-# Build the normal application image for sizing only. Never writes to the board.
-bench-c6-size:
-    scripts/bench-embedded.sh flash
 
 # Run the portable RV32 library under QEMU with a painted stack.
 bench-rv32:
@@ -99,4 +99,4 @@ bench-m33:
     scripts/bench-embedded.sh m33
 
 # Execute all repository checks.
-check: rust-check core-check hybrid-interop batch-test portable-test bench-host contract-test anchor-test contract-smoke
+check: rust-check core-check hybrid-interop batch-test portable-test bench-host bench-posix bench-embassy contract-test anchor-test contract-smoke

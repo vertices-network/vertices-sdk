@@ -1,5 +1,5 @@
 """Offline checks for the serial and power trace readers. No device I/O."""
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 from runpy import run_path
@@ -12,7 +12,7 @@ def check(option, text, expected=None):
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "fixture.csv"
         path.write_text(text)
-        result = run([executable, "scripts/run-c6-bench.py", option, path],
+        result = run([executable, "scripts/bench-report.py", option, path],
                      text=True, capture_output=True)
         if expected is None:
             assert result.returncode != 0
@@ -52,7 +52,7 @@ check("--energy", trace, "66.000 uJ")
 check("--energy", trace.replace("1000", "0"))
 check("--energy", trace.replace("1000", "nan"))
 
-read_round = run_path("scripts/run-c6-bench.py")["read_round"]
+read_round = run_path("scripts/bench-report.py")["read_round"]
 
 
 class FakePort:
@@ -89,49 +89,17 @@ assert "Round complete" in log
 assert "1/36 samples" in listen([start, samples[0]], "timed out")
 listen([start, done.replace("done,0", "done,-1")], "benchmark failure")
 
-# A flash boot invalidates any partially collected RAM round. Repeated
-# watchdog resets should terminate promptly while preserving the first PC.
-reset = "rst:0x7 (TG0_WDT_HPSYS),boot:0xc (SPI_FAST_FLASH_BOOT)"
-rom = "ESP-ROM:esp32c6-20220919"
-log = listen([rom, reset, "Saved PC:0x40024a16", rom, reset], "Repeated TG0 watchdog")
-assert "Saved PC:0x40024a16" in log
-listen([start, samples[0], reset, *samples[1:], done, start, *samples, done])
 listen(paired.splitlines(), "Unexpected benchmark mode")
 
+for platform in ("posix", "embassy"):
+    native = (paired.replace("160,131072", f"{platform},-")
+              .replace(",90000", ",-").replace(",40000", ",-")
+              .replace(",120000,120000", ",-,-"))
+    check("--file", native, "Median paired sign speedup 2.000x (36 pairs)")
+    check("--file", native.replace(",3527,-", ",3527,1"))
+    check("--file", native.replace("done,0", "done,1"))
 
-def check_upload_handoff(compare=False):
-    from unittest.mock import Mock, patch
-
-    # Both the ROM loader and the reader must see one already-open handle.
-    runner = run_path("scripts/run-c6-bench.py")["capture"]
-    data = paired if compare else capture
-    uart = FakePort(data.splitlines())
-    uart.open = Mock()
-    serial = Mock()
-    serial.Serial.return_value.__enter__ = Mock(return_value=uart)
-    serial.Serial.return_value.__exit__ = Mock(return_value=False)
-    rom = Mock()
-    esptool = Mock()
-    targets = Mock(ESP32C6ROM=Mock(return_value=rom))
-    with TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        image = folder / "vertices_bench.bin"
-        image.touch()
-        (folder / "sdkconfig").write_text("CONFIG_APP_BUILD_TYPE_PURE_RAM_APP=y\n")
-        key = "COMPARE_BUILD" if compare else "BUILD"
-        log = StringIO()
-        with patch.dict(runner.__globals__, {key: folder}), patch.dict("sys.modules", {
-            "serial": serial, "esptool": esptool, "esptool.targets": targets,
-        }), redirect_stderr(log), redirect_stdout(StringIO()):
-            runner("test", load=True, compare=compare)
-        if compare:
-            assert "72/72" in log.getvalue() and "reduced" in log.getvalue() and "full" in log.getvalue()
-        uart.open.assert_called_once_with()
-        targets.ESP32C6ROM.assert_called_once_with(uart)
-        rom.connect.assert_called_once_with()
-        esptool.load_ram.assert_called_once_with(rom, str(image))
-        assert (folder / "capture.csv").read_text() == data
-
-
-check_upload_handoff()
-check_upload_handoff(compare=True)
+zephyr = "boot log\n" + paired.replace("160,", "zephyr,").replace(",120000,120000", ",-,-")
+check("--file", zephyr, "zephyr, peak task stack 91072/131072 B")
+check("--file", zephyr.replace("done,0,40000", "done,0,0"))
+check("--file", zephyr + zephyr)

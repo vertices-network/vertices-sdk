@@ -43,7 +43,15 @@ Run `just anchor-test` to send the simulator's calldata to a local Base Forge EV
 
 The portable SDK defaults to reduced RAM. [Build full-only or enable runtime switching](docs/embedded.md#select-an-sdk-memory-mode) when the signing task has enough stack. Run `just portable-test` to test all three builds.
 
-Run `just bench-host` for hybrid timing, storage and disclosure sizes. See the [ESP32-C6-Pico measurements](docs/embedded.md#esp32-c6-pico-measurements) for on-board latency and memory use, the RAM-only benchmark, RV32 emulation, Cortex-M33 build and experimental SE050 adapter.
+Run the [same hybrid benchmark](docs/embedded.md#run-the-benchmarks) on three runtimes.
+
+| Command | Runtime |
+| --- | --- |
+| `just bench-posix` | Linux or macOS |
+| `just bench-embassy` | Embassy Rust executor with the host time driver |
+| `just bench-zephyr` | Zephyr on QEMU RV32 in a Zephyr development environment |
+
+Each run verifies 36 matched pairs and saves a CSV. Use `just bench-host` for independent verification, journal and disclosure sizes. The [platform guide](docs/embedded.md) covers bare-metal Embassy, Zephyr C integration and historical board measurements.
 
 ## Check the Merkle primitives
 
