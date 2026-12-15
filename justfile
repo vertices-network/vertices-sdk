@@ -106,7 +106,7 @@ bench-m33:
     scripts/bench-embedded.sh m33
 
 # Execute all repository checks.
-check: rust-check core-check recovery-test hybrid-interop batch-test portable-test bench-host bench-posix bench-embassy contract-test anchor-test contract-smoke
+check: rust-check core-check recovery-test live-test hybrid-interop batch-test portable-test bench-host bench-posix bench-embassy contract-test anchor-test contract-smoke
 
 # Generate the public library reference including optional signing and C batch APIs.
 docs-api:
@@ -129,3 +129,13 @@ docs-check: docs-build
 # Serve the built site locally. Re-run just docs-build after edits.
 docs: docs-build
     python3 -m http.server 4321 --bind 127.0.0.1 --directory target/site
+
+# Run the local POSIX node and browser dashboard.
+live:
+    cargo build --release --locked -p vertices-live-node
+    python3 -B demos/live/serve.py "${CARGO_TARGET_DIR:-target}/release/vertices-live-node"
+
+# Kill and restore the actual demo process during collection and before ACK.
+live-test:
+    cargo build --release --locked -p vertices-live-node
+    python3 -B demos/live/test_recovery.py "${CARGO_TARGET_DIR:-target}/release/vertices-live-node"

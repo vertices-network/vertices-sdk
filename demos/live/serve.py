@@ -1,0 +1,174 @@
+"""Loopback-only supervisor for the POSIX sensor process. No hardware access."""
+import argparse
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+FILES = {"/": ("index.html", "text/html"), "/live.js": ("live.js", "text/javascript"),
+         "/live.css": ("live.css", "text/css")}
+
+
+class Monitor:
+    def __init__(self, binary, folder):
+        self.binary = str(Path(binary).resolve())
+        self.folder = folder
+        self.lock = threading.Lock()
+        self.node = None
+        self.heartbeat = None
+        self.drop = False
+        self.device = ""
+        self.width = self.uptime = self.retries = self.gaps = self.boots = 0
+        self.accepted = 0
+        self.last = None
+        self.recent = deque(maxlen=10)
+        self.pending = []
+        self.message = "Starting node"
+        self.start(init=True)
+
+    def start(self, init=False):
+        with self.lock:
+            if self.node:
+                return
+            args = [self.binary] + (["--init"] if init else [])
+            self.node = subprocess.Popen(args, cwd=self.folder, stdin=subprocess.PIPE,
+                                         stdout=subprocess.PIPE, text=True, bufsize=1)
+            self.heartbeat = None
+            self.uptime = 0
+            threading.Thread(target=self.consume, args=(self.node,), daemon=True).start()
+
+    def stop(self):
+        with self.lock:
+            self._cut("Power cut · restore to replay the journal")
+
+    def _cut(self, message):
+        if self.node:
+            self.node.kill()
+            self.node.wait()
+            self.node = None
+        self.message = message
+        self.drop = False
+
+    def consume(self, node):
+        try:
+            for raw in node.stdout:
+                event = json.loads(raw)
+                with self.lock:
+                    if self.node is not node:
+                        return
+                    if event["event"] == "boot":
+                        self.boots += 1
+                        self.device, self.width = event["device"], event["width"]
+                        self.message = "Replaying committed readings" if event["count"] else "Collecting readings"
+                    elif event["event"] == "reading":
+                        self.heartbeat = time.monotonic()
+                        self.uptime = event["uptime"]
+                        self.pending.append(event["row"])
+                    elif event["event"] == "sealed":
+                        if not self.accept(event):
+                            self.gaps += 1
+                            self._cut("Unexpected sequence range · delivery stopped")
+                            return
+                        if self.drop:
+                            self._cut("ACK lost · restore to retry the same evidence")
+                            return
+                        node.stdin.write(event["digest"] + "\n")
+                        node.stdin.flush()
+        finally:
+            with self.lock:
+                if self.node is node:
+                    self._cut("Node stopped · inspect the server log")
+            node.stdout.close()
+            node.stdin.close()
+
+    def accept(self, event):
+        # The Rust host verifier has already authenticated each disclosure.
+        # This local UI only remembers the current session's delivery cursor.
+        if self.last == event["digest"]:
+            self.retries += 1
+            self.message = "Duplicate suppressed · identical signed evidence"
+        else:
+            rows = event["rows"]
+            if not rows or event["first"] != self.accepted + 1 or any(
+                    r["seq"] != self.accepted + i for i, r in enumerate(rows, 1)):
+                return False
+            self.accepted += len(rows)
+            self.last = event["digest"]
+            self.recent.append(event)
+            self.message = ("Recovered" if event["recovered"] else "Verified") + (
+                f" · readings {event['first']}–{self.accepted}")
+        self.pending.clear()
+        return True
+
+    def snapshot(self):
+        with self.lock:
+            age = None if self.heartbeat is None else time.monotonic() - self.heartbeat
+            return dict(device=self.device, powered=self.node is not None, width=self.width,
+                        online=self.node is not None and age is not None and age < 3,
+                        age=age, uptime=self.uptime, boots=self.boots, drop=self.drop,
+                        accepted=self.accepted, retries=self.retries, gaps=self.gaps,
+                        batches=list(self.recent), pending=list(self.pending), message=self.message)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def local(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        return self.headers.get("Host") == host and self.headers.get("Origin", "http://" + host) == "http://" + host
+
+    def respond(self, data, mime):
+        self.send_response(200)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if not self.local():
+            return self.send_error(403)
+        if self.path == "/state":
+            return self.respond(json.dumps(self.server.monitor.snapshot()).encode(), "application/json")
+        if self.path not in FILES:
+            return self.send_error(404)
+        name, mime = FILES[self.path]
+        self.respond((HERE / name).read_bytes(), mime)
+
+    def do_POST(self):
+        if not self.local() or self.headers.get("X-Vertices-Demo") != "1":
+            return self.send_error(403)
+        monitor = self.server.monitor
+        if self.path == "/cut":
+            monitor.stop()
+        elif self.path == "/restore":
+            monitor.start()
+        elif self.path == "/drop":
+            with monitor.lock:
+                monitor.drop = not monitor.drop
+        else:
+            return self.send_error(404)
+        self.respond(b"{}", "application/json")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        server.monitor = Monitor(args.binary, folder)
+        print(f"Live demo at http://127.0.0.1:{server.server_port}/ · Ctrl-C to stop", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.monitor.stop()
