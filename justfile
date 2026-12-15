@@ -130,6 +130,24 @@ docs-check: docs-build
 docs: docs-build
     python3 -m http.server 4321 --bind 127.0.0.1 --directory target/site
 
+# Build a credential-free ESP32-C6-Pico ELF and application image.
+c6-build:
+    scripts/build-c6.sh
+
+# Flash the physical C6, provision it over USB and subscribe to its Wi-Fi address.
+c6-live port wifi_file=".env": c6-build
+    CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}/c6" cargo build --locked --manifest-path platforms/zenoh/Cargo.toml --bin vertices-live-zenoh
+    python3 -B demos/live/c6.py --flash --port {{quote(port)}} --wifi-file {{quote(wifi_file)}}
+
+# Reconnect to an already flashed C6 after a reset.
+c6-attach port wifi_file=".env":
+    python3 -B demos/live/c6.py --port {{quote(port)}} --wifi-file {{quote(wifi_file)}}
+
+# Test board messages, portable signing and the host's USB setup without a board.
+c6-test:
+    VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}" cargo test --locked --manifest-path platforms/embassy/esp32-c6-pico/Cargo.toml --lib
+    python3 -B demos/live/test_c6.py
+
 # Run the local POSIX node and browser dashboard.
 live:
     cargo build --release --locked -p vertices-live-node
