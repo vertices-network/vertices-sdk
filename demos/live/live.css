@@ -32,6 +32,16 @@ body::after {
   background-size: 32px 32px;
   mask-image: linear-gradient(to right, transparent, black 54%);
 }
+.controls[hidden] {
+  display: none;
+}
+#peer {
+  font: 13px var(--mono);
+  color: var(--navy-hover);
+  border-left: 3px solid var(--sky);
+  padding: 10px 14px;
+  background: white;
+}
 button,
 summary {
   font: inherit;

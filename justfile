@@ -135,6 +135,21 @@ live:
     cargo build --release --locked -p vertices-live-node
     python3 -B demos/live/serve.py "${CARGO_TARGET_DIR:-target}/release/vertices-live-node"
 
+# Connect the local viewer to a single Zenoh publisher using its pinned enrollment.
+live-zenoh address pin:
+    cargo build --locked --manifest-path platforms/zenoh/Cargo.toml --bin vertices-live-zenoh
+    python3 -B demos/live/serve.py "${CARGO_TARGET_DIR:-platforms/zenoh/target}/debug/vertices-live-zenoh" --port 8766 --zenoh {{quote(address)}} {{quote(pin)}}
+
+# Run a loopback-only publisher with public test keys.
+live-publisher:
+    cargo run --locked --manifest-path platforms/zenoh/Cargo.toml --example publisher
+
+# Verify the direct link, signatures, loss of heartbeat and reconnect.
+live-zenoh-test:
+    cargo test --locked --manifest-path platforms/zenoh/Cargo.toml
+    cargo build --locked --manifest-path platforms/zenoh/Cargo.toml --bins --examples
+    python3 -B demos/live/test_zenoh.py "${CARGO_TARGET_DIR:-platforms/zenoh/target}/debug"
+
 # Kill and restore the actual demo process during collection and before ACK.
 live-test:
     cargo build --release --locked -p vertices-live-node

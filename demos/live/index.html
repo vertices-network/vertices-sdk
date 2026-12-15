@@ -22,22 +22,21 @@
     <main>
       <section class="title">
         <div>
-          <div class="kicker">Vertices SDK · <span id="source">POSIX simulator</span></div>
+          <div class="kicker">Vertices SDK · <span id="source">Live telemetry</span></div>
           <div class="headline">
             <h1>Sensor <span>stream</span></h1>
             <span id="status" role="status">Connecting</span>
           </div>
-          <p>
-            <code id="device">Connecting…</code> <span>·</span> Simulated temperature <span>·</span> 1 Hz
-          </p>
+          <p><code id="device">Connecting…</code> <span id="profile"></span></p>
         </div>
-        <div class="controls">
+        <div class="controls" id="controls" hidden>
           <button id="drop" aria-pressed="false" disabled>Drop next ACK</button
           ><button id="power" class="primary" disabled>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0" /></svg
             ><span id="powerLabel">Cut power</span>
           </button>
         </div>
+        <div id="peer" hidden></div>
       </section>
       <div class="metrics">
         <section class="signal">
@@ -107,10 +106,7 @@
           </details>
         </section>
       </div>
-      <footer>
-        Local test node · Public test keys · Real Ed25519 and ML-DSA-65 signatures · Session data clears
-        when the server stops.
-      </footer>
+      <footer id="footer"></footer>
     </main>
   </body>
 </html>
