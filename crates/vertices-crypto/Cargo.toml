@@ -12,3 +12,8 @@ software = ["dep:ed25519-dalek"]
 [dependencies]
 vertices-core = { path = "../vertices-core" }
 ed25519-dalek = { workspace = true, optional = true }
+
+[[example]]
+name = "playground"
+crate-type = ["cdylib"]
+required-features = ["software"]

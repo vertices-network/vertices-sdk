@@ -100,3 +100,25 @@ bench-m33:
 
 # Execute all repository checks.
 check: rust-check core-check hybrid-interop batch-test portable-test bench-host bench-posix bench-embassy contract-test anchor-test contract-smoke
+
+# Generate the public library reference including optional signing and C batch APIs.
+docs-api:
+    scripts/mldsa-source.sh > /dev/null
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --lib --no-deps --features vertices-crypto-host/software,vertices-c-ffi/hybrid-reduced
+
+# Build a standalone Pages artifact, including the browser SDK and agent exports.
+docs-build: docs-api
+    cargo build --locked --release --target wasm32-unknown-unknown -p vertices-crypto --features software --example playground
+    python3 -B docs/site/build.py
+
+# Check the public guides, agent links, protocol vectors and browser implementation.
+docs-check: docs-build
+    cargo test --locked --doc --workspace --features vertices-crypto-host/software,vertices-c-ffi/hybrid-reduced
+    cargo test --locked -p vertices-core
+    python3 -B docs/site/check.py
+    node --check target/site/assets/site.js
+    node docs/site/check-tools.mjs
+
+# Serve the built site locally. Re-run just docs-build after edits.
+docs: docs-build
+    python3 -m http.server 4321 --bind 127.0.0.1 --directory target/site

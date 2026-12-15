@@ -1,0 +1,47 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+
+(async () => {
+  const browser = await chromium.launch({channel: 'chrome'});
+  try {
+    const page = await browser.newPage({baseURL:'http://127.0.0.1:4321/'});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('response', r => { if (!r.ok() && r.status() >= 400) errors.push(r.url()); });
+    page.setDefaultTimeout(10000);
+    await page.goto('/');
+    await page.getByText('3 siblings · 144 B').waitFor();
+    await page.getByRole('button',{name:'Select reading 5',exact:true}).click();
+    await page.getByText('1 sibling · 48 B').waitFor();
+    await page.locator('.explore').click();
+    await page.getByText('1 sibling · 48 B').waitFor();
+    await page.locator('#count').fill('256');
+    await page.getByText('8 siblings · 384 B').waitFor();
+    await page.getByRole('checkbox').check();
+    await page.getByText('Root mismatch').waitFor();
+    await page.locator('#search').click();
+    await page.getByRole('searchbox').fill('Observation inspector');
+    await page.locator('#results a').first().click();
+    await page.locator('.ok').waitFor();
+    await page.locator('textarea').fill('temperature-celsius=22');
+    await page.getByRole('checkbox').check();
+    await page.getByText('Invalid signature').waitFor();
+    await page.locator('.reset').click();
+    await page.locator('.ok').waitFor();
+    await page.setViewportSize({width:375,height:810});
+    await page.locator('#menu').click();
+    await page.locator('#sidebar').getByText('Benchmark explorer').click();
+    await page.getByText('2.181×',{exact:false}).waitFor();
+    await page.locator('select').selectOption('1');
+    await page.getByText('2.072×',{exact:false}).waitFor();
+    await page.locator('#theme').click();
+    for (const slug of ['','merkle','hybrid','embedded','agents','api']) {
+      await page.goto('/'+(slug ? slug+'/' : ''));
+      if (!slug || slug === 'merkle') await page.locator('.ok').waitFor();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),slug);
+    }
+    assert.deepEqual(errors,[]);
+  } finally {
+    await browser.close();
+  }
+})().catch(err => {console.error(err); process.exitCode = 1;});

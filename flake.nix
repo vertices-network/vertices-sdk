@@ -21,7 +21,7 @@
           };
           rustToolchain = pkgs.rust-bin.stable."1.99.1".minimal.override {
             extensions = [ "clippy" "rustfmt" "rust-src" ];
-            targets = [ "thumbv8m.main-none-eabi" "riscv32imac-unknown-none-elf" ];
+            targets = [ "thumbv8m.main-none-eabi" "riscv32imac-unknown-none-elf" "wasm32-unknown-unknown" ];
           };
           baseFoundrySources = {
             aarch64-darwin = {
@@ -72,7 +72,7 @@
               baseFoundry
               solc
               just
-              python3
+              (python3.withPackages (ps: [ ps.markdown-it-py ps.pygments ]))
               pre-commit
               jq
               git

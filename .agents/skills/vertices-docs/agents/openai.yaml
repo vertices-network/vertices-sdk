@@ -1,0 +1,4 @@
+interface:
+  display_name: "Vertices SDK documentation"
+  short_description: "Keep SDK behavior, examples and guides aligned"
+  default_prompt: "Use $vertices-docs to check the documentation impact of this SDK change."

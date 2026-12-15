@@ -4,6 +4,37 @@ Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the ca
 
 The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C callers with the new buffer limits. The existing Base contract still records a 32-byte SHA-256 commitment to the singleton proof. Verify the signature locally using the key recorded in the event.
 
+## Developer documentation
+
+Start with the [quickstart](docs/quickstart.md), [security model](docs/security.md)
+or [AI agent guide](docs/agents.md). The [overview](docs/index.md) links to the
+protocol and integration guides.
+
+Inside `nix develop`, run `just docs` and open [localhost:4321](http://127.0.0.1:4321/).
+Run `just docs-build` after edits. The static output in `target/site` includes the
+Rustdoc libraries, browser playground and Markdown exports. `just docs-api`
+builds only Rustdoc. `just docs-check` builds and verifies the site, examples,
+anchors and interactive protocol vectors. Override `DOCS_URL` to set the
+absolute link prefix for agent exports.
+
+Edit the Markdown in `docs/`. Register new pages in `docs/site/build.py`.
+The site renders diagrams from `docs/site/diagrams.py`, including native
+equivalents of the Mermaid blocks in the GitHub guides. Keep both in sync.
+
+### Publish with GitHub Pages
+
+In the SDK repository settings select **Pages → Build and deployment → GitHub Actions**.
+The [documentation workflow](.github/workflows/documentation.yml) checks pull
+requests and runs Chrome against the built site. Pushes to `main` and manual
+runs on `main` publish the checked artifact through the `github-pages`
+environment. No Base credentials or transactions are involved.
+
+The workflow discovers the Pages URL at build time. For a dedicated host,
+verify the domain, configure `docs.vertices.network` as this project's Pages
+domain, and point the DNS CNAME for `docs` to `vertices-network.github.io`.
+Enable HTTPS once provisioned and rerun the workflow on `main` to refresh
+absolute URLs. The organization website stays in its own repository.
+
 ## What this repository provides
 
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
