@@ -717,9 +717,20 @@ dependencies = [
  "serde_json",
  "vertices-core",
  "vertices-crypto",
- "vertices-crypto-host",
  "vertices-crypto-portable",
+ "vertices-live-view",
  "vertices-spool",
+]
+
+[[package]]
+name = "vertices-live-view"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde_json",
+ "vertices-core",
+ "vertices-crypto",
+ "vertices-crypto-host",
 ]
 
 [[package]]

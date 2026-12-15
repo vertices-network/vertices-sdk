@@ -9,7 +9,7 @@ publish = false
 vertices-core = { path = "../../crates/vertices-core" }
 vertices-spool = { path = "../../crates/vertices-spool", default-features = false }
 vertices-crypto = { path = "../../crates/vertices-crypto", features = ["software"] }
-vertices-crypto-host = { path = "../../crates/vertices-crypto-host" }
+vertices-live-view = { path = "../../demos/live" }
 vertices-crypto-portable = { path = "../../crates/vertices-crypto-portable" }
 embedded-storage = "0.3.1"
 hex.workspace = true

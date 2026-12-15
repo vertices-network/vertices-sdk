@@ -10,16 +10,13 @@ use std::{
 use storage::{Checkpoint, Partition};
 use vertices_core::{
     PayloadCodec,
-    batch::{Evidence, Leaf, MAX_EVIDENCE_BYTES, MAX_LEAF_BYTES, MAX_PROOF_BYTES, Proof, Suite},
+    batch::{Leaf, MAX_EVIDENCE_BYTES},
     enrollment::Enrollment,
     sha384,
 };
-use vertices_crypto::{
-    hybrid::{SigningBuffer, TrustStore},
-    software::SoftwareEd25519Signer,
-};
-use vertices_crypto_host::HostVerifier;
+use vertices_crypto::{hybrid::SigningBuffer, software::SoftwareEd25519Signer};
 use vertices_crypto_portable::{PortableMlDsa65Signer, RamMode};
+use vertices_live_view::{Reading as ViewReading, verified_batch};
 use vertices_spool::flash::{FlashJournal, Reading};
 
 const PIN: &[u8] = include_bytes!("../../../tests/fixtures/device.cbor");
@@ -31,14 +28,12 @@ fn emit(event: Value) {
     io::stdout().flush().unwrap();
 }
 
-fn reading(r: &Reading) -> Value {
-    let mut encoded = [0; MAX_LEAF_BYTES + 1];
-    let len = r.leaf.encode(&mut encoded[1..]).unwrap();
-    json!({"seq":r.leaf.sequence,"time":r.leaf.timestamp,
-        "payload":std::str::from_utf8(r.payload()).unwrap(),
-        "uri":std::str::from_utf8(r.uri()).unwrap(),
-        "leaf":hex::encode(sha384(&encoded[..=len])),
-        "payloadHash":hex::encode(r.leaf.payload_hash)})
+fn reading(r: &Reading) -> ViewReading<'_> {
+    ViewReading {
+        leaf: r.leaf,
+        payload: std::str::from_utf8(r.payload()).unwrap(),
+        uri: std::str::from_utf8(r.uri()).unwrap(),
+    }
 }
 
 fn deliver(j: &mut Journal, record: &Enrollment<'_>, recovered: bool) {
@@ -64,35 +59,9 @@ fn deliver(j: &mut Journal, record: &Enrollment<'_>, recovered: bool) {
         .map(|i| j.reading(i).unwrap())
         .collect();
     let bytes = j.pending_publication().unwrap().unwrap();
-    let signed = Evidence::decode(bytes, Suite::Hybrid).unwrap();
-    let pins = [Enrollment::decode(PIN).unwrap()];
-    let verifier = TrustStore::new(&pins).unwrap();
-    let mut readings = Vec::new();
-    for (i, r) in rows.iter().enumerate() {
-        let proof = Proof::from_leaves(i as u16, signed, |k| Ok(rows[k as usize].leaf)).unwrap();
-        let mut out = [0; MAX_PROOF_BYTES];
-        let n = proof.encode(&mut out).unwrap();
-        let verified = verifier
-            .authenticate_proof(&out[..n], r.payload(), r.uri(), &HostVerifier)
-            .unwrap();
-        let mut entry = reading(r);
-        entry["path"] = json!(
-            verified
-                .siblings()
-                .iter()
-                .map(hex::encode)
-                .collect::<Vec<_>>()
-        );
-        entry["proofBytes"] = json!(n);
-        readings.push(entry);
-    }
+    let disclosures: Vec<_> = rows.iter().map(reading).collect();
+    emit(verified_batch(record, bytes, &disclosures, recovered).unwrap());
     let digest = sha384(bytes);
-    emit(
-        json!({"event":"sealed","first":signed.header().first_sequence,"rows":readings,
-        "root":hex::encode(signed.header().root),"digest":hex::encode(digest),
-        "ed":hex::encode(signed.ed_signature),"pq":hex::encode(signed.pq_signature()),
-        "bytes":bytes.len(),"recovered":recovered}),
-    );
     // The local supervisor can kill us here to model a lost acknowledgement.
     let mut ack = String::new();
     io::stdin().read_line(&mut ack).unwrap();
@@ -142,7 +111,7 @@ fn main() {
             .unwrap();
         let count = journal.count().unwrap();
         emit(
-            json!({"event":"reading","row":reading(&journal.reading(count-1).unwrap()),
+            json!({"event":"reading","row":reading(&journal.reading(count-1).unwrap()).preview(),
             "count":count,"uptime":now}),
         );
         if count == WIDTH {
