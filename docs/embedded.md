@@ -6,8 +6,61 @@ Applications provide clocks, entropy, storage and I/O. Keep board support and ru
 [platforms](../platforms/) within this repository. SDK crates have no dependency
 on a board HAL. The [live recovery demo](quickstart.md#watch-a-power-cut)
 uses POSIX and the [no_std NOR journal](batch.md#power-loss-on-nor-flash).
-Embassy on the ESP32-C6-Pico is the planned first physical sensor port.
+The [ESP32-C6-Pico application](#esp32-c6-pico-live-demo) runs an Embassy
+publisher with synthetic samples.
 The Embassy benchmark runs on a host and does not exercise C6 peripherals.
+
+## ESP32-C6-Pico live demo
+
+Use the native USB port on a **4 MiB ESP32-C6-Pico** and a trusted 2.4 GHz
+WPA2 network with DHCP. The [board crate](../platforms/embassy/esp32-c6-pico/)
+uses the Wi-Fi startup pattern from
+[zenoh-nostd at 4b29a72](https://github.com/fouge/zenoh-nostd/tree/4b29a72657b32ccb0604afcd68452641ff311baf/examples/embassy/esp).
+The development shell provides Rust, espflash and pyserial. Install Espressif's
+RISC-V GCC toolchain through ESP-IDF for the portable ML-DSA C code. The build
+locates `riscv32-esp-elf-gcc` on PATH or under `$IDF_TOOLS_PATH/tools`
+(default `~/.espressif/tools`). You can also set the target-specific CC and AR
+variables below.
+
+Inside `nix develop`, run `just c6-test` for the host tests and `just c6-build`
+to create an ELF and application image in
+`target/c6/riscv32imac-unknown-none-elf/release/`. The board build uses an
+isolated Cargo workspace. If set, `CARGO_TARGET_DIR` replaces `target`.
+
+Set `WIFI_SSID` and `WIFI_PASSWORD` in an ignored local `.env` file or the
+environment. The optional second argument selects a settings file. The launcher
+reads literal assignments, including quoted values and optional `export`.
+It never runs shell commands from that file. Use a passphrase of 8–63 bytes.
+
+**Flashing replaces the bootloader, partition table and application.** Check
+the port before running this example. The launcher first saves a private 4 MiB
+backup under `target/c6/backup-*/flash.bin` and stops on a failed or short read.
+Protect the backup as sensitive device data. Move it before cleaning target
+if you need to keep it.
+
+```sh
+just c6-live /dev/cu.usbmodem14401 .env
+```
+
+The board requests the SSID, passphrase and Unix time over native USB at
+each boot. Use a trusted cable and board. The setup line is unencrypted.
+Credentials stay out of the image, repository and console output. After
+DHCP, the launcher closes the serial port and starts the dashboard at
+`http://127.0.0.1:8767/`. It connects directly to the advertised IPv4 address
+on port 7447. Allow peer-to-peer traffic on the Wi-Fi network. After a reset,
+stop the old viewer and run `just c6-attach /dev/cu.usbmodem14401 .env`
+to repeat setup without flashing.
+
+The demo generates a synthetic temperature every second, starts at sequence
+one on boot and signs batches of eight with public fixture keys. Both Ed25519
+and reduced-RAM ML-DSA-65 run on the node. The two-frame visualization queue
+drops older frames when full. Each sealed frame contains all eight disclosures.
+The host checks them against the local enrollment. Watch for **Verified** and
+select a leaf to inspect its path. No data survives reboot. This application
+does not exercise the NOR journal, a physical sensor or production provisioning.
+Signing runs synchronously on the executor and can delay network polling.
+Validate Wi-Fi, timing and stack usage on hardware before using these settings
+for continuous acquisition.
 
 ## Direct Zenoh telemetry
 
@@ -45,8 +98,8 @@ the exact UTF-8 Celsius payload (codec 1/1, up to 16 bytes) and URI (up to 128
 bytes), each prefixed by a one-byte length. Integers are big endian. These
 limits belong to the viewer. The SDK's canonical CBOR is unchanged.
 
-This is a cross-compiled transport adapter. Physical acquisition, provisioning,
-flash recovery and radio measurements remain board integration work.
+The physical sensor, production key provisioning, flash recovery and radio
+measurements remain board integration work.
 
 ## Run the benchmarks
 

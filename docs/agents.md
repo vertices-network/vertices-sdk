@@ -28,6 +28,7 @@ Check the commit in the manifest against your checkout. Prefer local code and te
 | Canonical CBOR, inclusion or recovery | `cargo test -p vertices-core -p vertices-spool` |
 | NOR recovery and live POSIX node | `just recovery-test live-test` |
 | Direct telemetry and the read-only viewer | `just live-zenoh-test` |
+| ESP32-C6-Pico demo | `just c6-test c6-build` for host checks and cross-build. Flash separately on an authorized board. |
 | Hybrid proof or CLI behavior | `just batch-test` |
 | Portable providers and C adapter | `just portable-test` |
 | Event encoding and matching | `just anchor-test` |

@@ -13,11 +13,10 @@ linker, panic handler or feature selection for other platforms.
   native subscriber and loopback publisher example. Its standalone manifest
   keeps transport dependencies out of the SDK workspace. See the
   [direct link walkthrough](../docs/quickstart.md#connect-to-a-zenoh-publisher).
-- The planned first hardware port is Embassy on the ESP32-C6-Pico. Isolate
-  the HAL, partitions, time driver, sensor and radio under
-  `platforms/embassy/esp32-c6-pico/` with their own build configuration.
-  Provide exclusive flash access and a separately protected cursor. Run
-  synchronous signing and flash operations outside latency-sensitive tasks.
+- [Embassy on the ESP32-C6-Pico](embassy/esp32-c6-pico/) runs a synthetic
+  temperature source with reduced-RAM signing and a direct Zenoh listener.
+  See the [build and flash steps](../docs/embedded.md#esp32-c6-pico-live-demo).
+  A real sensor, protected cursor and durable flash adapter are still pending.
 - The [Zephyr benchmark](../benchmarks/zephyr/) exercises the C interface.
   A Zephyr sensor application will own the RTOS and board integration.
 
