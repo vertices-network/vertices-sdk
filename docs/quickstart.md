@@ -102,7 +102,9 @@ viewer to start a fresh test session if you reset the publisher's sequence.
 
 For the [ESP32-C6-Pico demo](embedded.md#esp32-c6-pico-live-demo), `just c6-live`
 embeds local Wi-Fi credentials, flashes the board, syncs its clock over USB
-and starts a separate viewer on port 8767 after DHCP.
+and starts a separate viewer on port 8767 after DHCP. If the launcher times
+out, [check the serial output](embedded.md#troubleshooting-startup) and use
+`just c6-attach` with the native USB port to retry without flashing.
 For other publishers, use their IPv4 address and independent enrollment file.
 The test fixture uses public keys with **public signing seeds**. Anyone can
 sign as that test identity. Use this unencrypted demo only on a trusted link.

@@ -52,6 +52,22 @@ port 7447. Allow peer-to-peer traffic on the Wi-Fi network. After a reset,
 stop the old viewer and run `just c6-attach /dev/cu.usbmodem14401` to sync
 the clock and restart the viewer without flashing.
 
+### Troubleshooting startup
+
+Both launcher commands print the board's serial output. If startup stalls,
+close any other serial monitor, then run `just c6-attach /dev/cu.usbmodem14401`.
+This leaves the flashed application in place. The launcher opens the port
+with DTR and RTS released.
+
+| Last output | What to check |
+| --- | --- |
+| No serial data | Check the native USB port. Tap RESET once with BOOT released when prompted. |
+| Repeated `rst:` | Capture the reset reason and any panic text above it. |
+| `ASSOCIATED`, then repeated `CLOCK` | Wi-Fi is up. The board needs time from the launcher. A passive log viewer cannot supply it. |
+| `Sent Unix time over USB.`, then repeated `CLOCK` | Check that the native USB port is in use and no other reader is attached. |
+| `CLOCK SYNCED` with `RETRY` | Check the 2.4 GHz network and the settings used to build the image. |
+| `CLOCK SYNCED` and `ASSOCIATED` without `IP` | Check DHCP on the local network. |
+
 ### Pico logs
 
 The firmware logs boot, Wi-Fi status, clock sync, IP address, readings, batch
@@ -60,7 +76,7 @@ Use the USB port after the launcher releases it. To watch startup throughout
 flashing and clock sync, connect a separate 3.3 V USB-UART adapter's RX to
 [GPIO16 (pin 1)](https://www.waveshare.com/wiki/ESP32-C6-Pico) and GND to
 pin 3. Leave the adapter's TX and power pins disconnected. Substitute your
-adapter port below. Exit with Ctrl+].
+adapter port below. This command only listens. Exit with Ctrl+C.
 
 ```sh
 just c6-logs /dev/cu.usbserial-XXXX

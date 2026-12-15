@@ -143,9 +143,9 @@ c6-live port wifi_file=".env": (c6-build wifi_file)
 c6-attach port:
     python3 -B demos/live/c6.py --port {{quote(port)}}
 
-# Watch UART0 or native USB logs at 115200 baud. Exit with Ctrl+].
+# Watch UART0 or native USB logs at 115200 baud. Exit with Ctrl+C.
 c6-logs port:
-    python3 -m serial.tools.miniterm --raw {{quote(port)}} 115200
+    python3 -B demos/live/c6.py --logs --port {{quote(port)}}
 
 # Test board messages, portable signing and clock sync without a board.
 c6-test:
