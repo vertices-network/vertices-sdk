@@ -83,3 +83,31 @@ checkpoint supports process restart but cannot prevent deliberate rollback.
 Stopping the supervisor with Ctrl-C clears the temporary partition and
 receiver state. Run `just live-test` for the process test and
 `just recovery-test` for [flash fault injection](batch.md#power-loss-on-nor-flash).
+
+## Connect to a Zenoh publisher
+
+Use two terminals in the SDK development shell. First start the synthetic
+publisher on loopback with `just live-publisher`. In the second terminal, run
+
+```sh
+just live-zenoh 127.0.0.1:7447 tests/fixtures/device.cbor
+```
+
+Open `http://127.0.0.1:8766/`. The dashboard's local Rust subscriber connects
+directly to the publisher over TCP. No router or cloud account is required.
+The dashboard shows the endpoint and disables power and ACK controls. Stop the
+publisher to see the connection go offline. The subscriber retries automatically.
+The synthetic publisher starts its sequence at one on each launch. Restart the
+viewer to start a fresh test session if you reset the publisher's sequence.
+
+Use the board's IPv4 address and an independently provisioned enrollment file
+once its firmware runs the [Embassy publisher](embedded.md#direct-zenoh-telemetry).
+The test fixture uses public keys with **public signing seeds**. Anyone can
+sign as that test identity. Use this unencrypted demo only on a trusted link.
+
+The receiver checks both signatures and every disclosure before displaying
+**Verified**. The first signed batch sets a session cursor, so joining late works.
+The cursor and recent digests live in memory. An old valid batch can be replayed
+into a new session. Heartbeats, provisional readings and reported uptime are
+unauthenticated. This read-only viewer never acknowledges delivery or authorizes
+the node to erase a journal entry. Run `just live-zenoh-test` to test the link.

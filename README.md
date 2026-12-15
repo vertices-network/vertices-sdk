@@ -68,6 +68,11 @@ path, then cut power or drop the next acknowledgement. See the [walkthrough](doc
 and [platform boundary](platforms/README.md). Run `just recovery-test live-test`
 to exercise simulated NOR failures and actual process restarts.
 
+For a direct connection, run `just live-publisher` and, in a second shell,
+`just live-zenoh 127.0.0.1:7447 tests/fixtures/device.cbor`. Open
+`http://127.0.0.1:8766/` for the [read-only Zenoh view](docs/quickstart.md#connect-to-a-zenoh-publisher).
+This example uses a synthetic host publisher. The Embassy adapter builds separately.
+
 ## Verify one reading from a batch
 
 Run `just batch-demo` inside `nix develop`. The simulator signs five readings once with each key and exports only the third reading, its metadata URI and an inclusion proof. The verifier checks the proof against a separately pinned test device. No wallet or RPC connection is required. The demo leaves the three files in the printed directory.
