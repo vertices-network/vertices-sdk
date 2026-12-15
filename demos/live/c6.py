@@ -7,7 +7,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 
 import serial
@@ -47,13 +46,6 @@ def flash(port):
     if not ELF.is_file():
         raise ValueError("Run just c6-build before flashing.")
     options = ["--skip-update-check", "--non-interactive", "--chip", "esp32c6", "--port", port]
-    # The Pico has 4 MiB. Keep an existing installation recoverable and private.
-    folder = Path(tempfile.mkdtemp(prefix="backup-", dir=TARGET))
-    backup = folder / "flash.bin"
-    print(f"Backing up the current 4 MiB of flash to {backup}", flush=True)
-    subprocess.run([command, "read-flash", *options, "0", "4194304", str(backup)], check=True)
-    if backup.stat().st_size != 4194304:
-        raise ValueError("Incomplete backup. Flash left unchanged.")
     print("Writing C6 demo firmware…", flush=True)
     subprocess.run([command, "flash", *options, "--flash-size", "4mb", str(ELF)], check=True)
 
