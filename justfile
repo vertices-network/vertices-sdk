@@ -27,6 +27,13 @@ batch-test:
     cargo build --locked -p vertices-sim -p vertices-verify
     python3 -B tests/batch_demo.py "${CARGO_TARGET_DIR:-target}/debug"
 
+# Inject power cuts into NOR writes and checkpoint transitions.
+recovery-test:
+    cargo test --locked -p vertices-spool
+    cargo test --locked -p vertices-spool --no-default-features
+    cargo check --locked -p vertices-spool --no-default-features --target riscv32imac-unknown-none-elf
+    cargo check --locked -p vertices-spool --no-default-features --target thumbv8m.main-none-eabi
+
 # Check the allocation-free core on the host and bare-metal Arm.
 core-check:
     cargo check -p vertices-core --no-default-features
@@ -99,7 +106,7 @@ bench-m33:
     scripts/bench-embedded.sh m33
 
 # Execute all repository checks.
-check: rust-check core-check hybrid-interop batch-test portable-test bench-host bench-posix bench-embassy contract-test anchor-test contract-smoke
+check: rust-check core-check recovery-test hybrid-interop batch-test portable-test bench-host bench-posix bench-embassy contract-test anchor-test contract-smoke
 
 # Generate the public library reference including optional signing and C batch APIs.
 docs-api:

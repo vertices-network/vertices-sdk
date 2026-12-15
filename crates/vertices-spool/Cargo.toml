@@ -3,7 +3,13 @@ name = "vertices-spool"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Host-side durable Vertices batch journal"
+description = "Recoverable Vertices batch journals for NOR flash and host files"
+
+[features]
+default = ["std"]
+std = []
 
 [dependencies]
+embedded-storage = "0.3.1"
+sha2.workspace = true
 vertices-core = { path = "../vertices-core" }

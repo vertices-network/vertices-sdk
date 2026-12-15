@@ -1,3 +1,4 @@
+#![cfg(feature = "std")]
 use std::{cell::Cell, fs, io, path::PathBuf, rc::Rc};
 use vertices_core::{PayloadCodec, batch::*, sha384};
 use vertices_spool::{Checkpoint, Error, Head, Journal};
