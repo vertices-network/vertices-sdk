@@ -1,5 +1,6 @@
 [workspace]
 members = [
+  "platforms/posix",
   "benchmarks",
   "benchmarks/ffi",
   "crates/vertices-core",

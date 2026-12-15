@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sensor stream · Vertices Network</title>
+
+    <link rel="stylesheet" href="/live.css" />
+    <script defer src="/live.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M5 6L16 26 27 6 16 11Z" fill="none" stroke="#675399" stroke-width="2.6" />
+          <g fill="#685499">
+            <circle cx="5" cy="6" r="4" />
+            <circle cx="27" cy="6" r="4" />
+            <circle cx="16" cy="26" r="4" />
+          </g>
+          <circle cx="16" cy="11" r="3" fill="#13a98b" />
+        </svg>
+        <strong>Vertices</strong><span class="division">Network lab</span> <span class="spacer"></span
+        ><span class="context">POSIX simulator</span><span id="status" role="status">Connecting</span>
+      </nav>
+    </header>
+    <main>
+      <section class="title">
+        <div>
+          <h1>Sensor stream</h1>
+          <p>
+            <code id="device">Connecting…</code> <span>·</span> Simulated temperature <span>·</span> 1 Hz
+          </p>
+        </div>
+        <div class="controls">
+          <button id="drop" aria-pressed="false" disabled>Drop next ACK</button
+          ><button id="power" class="primary" disabled>Cut power</button>
+        </div>
+      </section>
+      <div class="metrics">
+        <section class="signal">
+          <div>
+            <h2>Temperature</h2>
+            <strong id="temp">—</strong> <b>°C</b>
+            <p id="sampleTime">Waiting for node</p>
+          </div>
+          <svg
+            id="chart"
+            viewBox="0 0 300 94"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label="Recent temperatures"
+          ></svg>
+        </section>
+        <section>
+          <h2>Heartbeat</h2>
+          <strong id="age">—</strong>
+          <p id="uptime">Awaiting first reading</p>
+        </section>
+        <section>
+          <h2>Verified readings</h2>
+          <strong id="accepted">0</strong>
+          <p id="retries">No deliveries yet</p>
+        </section>
+      </div>
+      <div class="grid">
+        <section class="log panel">
+          <div class="heading">
+            <h2>Reading log</h2>
+            <button class="small" id="follow" aria-pressed="true">↓ Auto-follow</button>
+          </div>
+          <div class="row labels">
+            <span>Sequence</span><span>Time</span><span>°C</span><span>Evidence</span>
+          </div>
+          <div id="rows" tabindex="0" aria-label="Select a reading to inspect its proof"></div>
+          <div class="notice">
+            <b id="progress">Batch</b>
+            <div id="slots"></div>
+            <p id="message" role="status"></p>
+          </div>
+        </section>
+        <section class="panel proof">
+          <div class="heading">
+            <h2>Merkle proof</h2>
+            <div class="switch">
+              <button id="current" class="small">Live batch</button
+              ><button id="sealed" class="small">Last signed</button>
+            </div>
+          </div>
+          <div class="meta">
+            <span id="range">Waiting for readings</span><span id="proofStatus"></span>
+          </div>
+          <div id="tree"></div>
+          <div id="explain">Select a reading to inspect its path.</div>
+          <div id="hashes"></div>
+          <details id="details">
+            <summary>Inspect full evidence</summary>
+            <div id="inspect"></div>
+          </details>
+        </section>
+      </div>
+      <footer>
+        Local test node · Public test keys · Real Ed25519 and ML-DSA-65 signatures · Session data clears
+        when the server stops.
+      </footer>
+    </main>
+  </body>
+</html>
