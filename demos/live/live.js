@@ -22,7 +22,11 @@ let connected = false,
 function chart(rows) {
   const values = rows.slice(-40).map((r) => Number(r.payload));
   if (!values.length) return;
-  const points = values.map((v, i) => [292 - (values.length - 1 - i) * 7.3, 47 - (v - 22.5) * 25]);
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  const mid = (low + high) / 2;
+  const scale = 74 / Math.max(2, high - low);
+  const points = values.map((v, i) => [292 - (values.length - 1 - i) * 7.3, 47 - (v - mid) * scale]);
   const path = 'M' + points.map((p) => p.join(',')).join(' L');
   $('chart').innerHTML = `<defs><linearGradient id="fill" x2="0" y2="1">
     <stop stop-color="white" stop-opacity=".35"/><stop offset="1" stop-color="white" stop-opacity="0"/>
@@ -133,7 +137,29 @@ function render() {
   const rows = groups.flatMap((g) => g.rows);
   const latest = rows.at(-1);
   text('device', s.device || 'Starting…');
-  text('uptime', `${s.uptime}s uptime · ${s.boots} boot${s.boots === 1 ? '' : 's'}`);
+  $('controls').hidden = Boolean(s.endpoint);
+  $('peer').hidden = !s.endpoint;
+  text('source', s.endpoint ? 'Zenoh · Direct TCP' : 'POSIX simulator');
+  text('peer', s.endpoint ? 'Read only · ' + s.endpoint : '');
+  text(
+    'profile',
+    s.endpoint
+      ? '· Temperature' + (s.fixture ? ' · Public test keys' : '')
+      : '· Simulated temperature · 1 Hz',
+  );
+  text(
+    'uptime',
+    s.endpoint
+      ? `${s.uptime}s reported uptime`
+      : `${s.uptime}s uptime · ${s.boots} boot${s.boots === 1 ? '' : 's'}`,
+  );
+  text(
+    'footer',
+    (s.endpoint
+      ? 'Direct subscriber · Pinned enrollment · Provisional data is unauthenticated'
+      : 'Local test node · Public test keys') +
+      ' · Ed25519 and ML-DSA-65 signatures · Session data clears when the server stops.',
+  );
   text('accepted', s.accepted.toLocaleString());
   text(
     'retries',
@@ -172,7 +198,7 @@ function render() {
   log.scrollTop = follow
     ? log.scrollHeight
     : Math.max(0, top - (rows[0].seq - (oldFirst || rows[0].seq)) * 44);
-  const key = [batch.digest, row.seq, batch.rows.length].join('/');
+  const key = [batch.digest, row.seq, batch.rows.at(-1).leaf].join('/');
   if (key !== lastKey) {
     lastKey = key;
     proof(batch, row).catch((err) => {
@@ -224,6 +250,8 @@ async function refresh() {
     const changed =
       !connected ||
       !state ||
+      state.revision !== next.revision ||
+      state.endpoint !== next.endpoint ||
       state.accepted !== next.accepted ||
       state.pending.length !== next.pending.length ||
       state.message !== next.message ||
@@ -234,12 +262,16 @@ async function refresh() {
     text('age', state.age === null ? '—' : state.age.toFixed(1) + ' s');
     text(
       'status',
-      state.online ? 'Online' : state.powered && state.age === null ? 'Starting' : 'Offline',
+      state.online
+        ? 'Online'
+        : !state.endpoint && state.powered && state.age === null
+          ? 'Starting'
+          : 'Offline',
     );
     $('status').className = state.online ? 'good' : 'bad';
     text('powerLabel', state.powered ? 'Cut power' : 'Restore power');
-    $('power').disabled = false;
-    $('drop').disabled = !state.powered;
+    $('power').disabled = Boolean(state.endpoint);
+    $('drop').disabled = Boolean(state.endpoint) || !state.powered;
     pressed('drop', state.drop);
     text('drop', state.drop ? 'Cancel ACK loss' : 'Drop next ACK');
     if (changed) render();
@@ -254,7 +286,7 @@ async function refresh() {
   }
 }
 async function control(action) {
-  if (!connected) return;
+  if (!connected || state.endpoint) return;
   const response = await fetch('/' + action, { method: 'POST', headers: { 'X-Vertices-Demo': '1' } });
   if (!response.ok) return text('message', 'Control request failed');
   await refresh();
