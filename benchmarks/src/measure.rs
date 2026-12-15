@@ -44,15 +44,23 @@ pub fn run(
     random: impl FnMut(&mut [u8; 32]),
     report: impl FnMut(Sample, &[u8]),
 ) -> Result<(), Error> {
-    measure(Portable::Reduced, ed, now, random, report)
+    embassy_futures::block_on(measure(
+        Portable::Reduced,
+        ed,
+        now,
+        random,
+        report,
+        async || {},
+    ))
 }
 
-fn measure(
+async fn measure(
     backend: Portable,
     ed: &impl Ed25519Signer,
     now: impl Fn() -> u64,
     mut random: impl FnMut(&mut [u8; 32]),
     mut report: impl FnMut(Sample, &[u8]),
+    mut between: impl AsyncFnMut(),
 ) -> Result<(), Error> {
     let records = [Enrollment::decode(PIN)?];
     let keys = records[0].keys();
@@ -92,6 +100,7 @@ fn measure(
                 },
                 &encoded[..size],
             );
+            between().await;
         }
     }
     Ok(())
@@ -103,7 +112,34 @@ fn measure(
 pub fn compare(
     ed: &impl Ed25519Signer,
     now: impl Fn() -> u64,
+    report: impl FnMut(Portable, usize, Sample, &[u8]),
+) -> Result<(), Error> {
+    embassy_futures::block_on(paired(ed, now, report, async || {}))
+}
+
+/// Run on the caller's Embassy time driver and yield after each complete trial.
+/// Individual signatures are synchronous. Use a dedicated executor when other
+/// tasks cannot tolerate one entire trial of latency.
+#[cfg(feature = "embassy")]
+pub async fn compare_embassy(
+    ed: &impl Ed25519Signer,
+    report: impl FnMut(Portable, usize, Sample, &[u8]),
+) -> Result<(), Error> {
+    paired(
+        ed,
+        || embassy_time::Instant::now().as_micros(),
+        report,
+        async || embassy_futures::yield_now().await,
+    )
+    .await
+}
+
+#[cfg(feature = "compare")]
+async fn paired(
+    ed: &impl Ed25519Signer,
+    now: impl Fn() -> u64,
     mut report: impl FnMut(Portable, usize, Sample, &[u8]),
+    mut between: impl AsyncFnMut(),
 ) -> Result<(), Error> {
     let mut digests = [[0; 32]; COUNTS.len() * RUNS];
     for backend in [Portable::Reduced, Portable::Full] {
@@ -128,7 +164,9 @@ pub fn compare(
                 }
                 report(backend, index, sample, evidence);
             },
-        )?;
+            &mut between,
+        )
+        .await?;
         if mismatch || outputs.len() != 0 {
             return Err(Error::VerificationFailed);
         }
@@ -179,4 +217,35 @@ fn paired_evidence_matches_and_verifies_on_host() {
         "Host median paired signing speedup {:.3}x",
         (ratios[mid - 1] + ratios[mid]) / 2.0
     );
+}
+
+#[cfg(all(test, feature = "embassy"))]
+#[test]
+fn embassy_yields_after_each_verified_trial() {
+    use core::{pin::pin, task::Poll};
+    use vertices_core::batch::{Evidence, Suite};
+    use vertices_crypto::software::SoftwareEd25519Signer;
+    use vertices_crypto_host::HostVerifier;
+
+    let ed = SoftwareEd25519Signer::from_seed([0x42; 32]);
+    let records = [Enrollment::decode(PIN).unwrap()];
+    let store = TrustStore::new(&records).unwrap();
+    let seen = Cell::new(0);
+    let trials = COUNTS.len() * RUNS;
+    let mut task = pin!(compare_embassy(&ed, |mode, index, sample, bytes| {
+        assert_eq!(mode == Portable::Full, seen.get() >= trials);
+        assert_eq!(index, seen.get() % trials);
+        assert_eq!(sample.count, COUNTS[index / RUNS]);
+        let evidence = Evidence::decode(bytes, Suite::Hybrid).unwrap();
+        store.verify_evidence(&evidence, &HostVerifier).unwrap();
+        seen.set(seen.get() + 1);
+    }));
+    for expected in 1..=2 * trials {
+        assert!(embassy_futures::poll_once(task.as_mut()).is_pending());
+        assert_eq!(seen.get(), expected);
+    }
+    assert!(matches!(
+        embassy_futures::poll_once(task),
+        Poll::Ready(Ok(()))
+    ));
 }

@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "benchmarks",
+  "benchmarks/ffi",
   "crates/vertices-core",
   "crates/vertices-spool",
   "crates/vertices-crypto",

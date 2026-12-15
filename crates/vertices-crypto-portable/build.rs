@@ -26,17 +26,11 @@ fn main() {
     println!("cargo:rerun-if-changed={src}");
     let mut build = cc::Build::new();
     build.include("native").include(src).opt_level_str("s");
-    let target = env::var("TARGET").unwrap();
-    if target == "riscv32imac-unknown-none-elf" {
+    // Let cc-rs resolve the target-specific CC and AR from the caller.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("none") {
         build
-            .compiler("riscv32-esp-elf-gcc")
-            .archiver("riscv32-esp-elf-ar")
-            .flag("-fstack-usage")
-            .flag("-march=rv32imac")
-            .flag("-mabi=ilp32");
-    }
-    if target == "thumbv8m.main-none-eabi" {
-        build.flag("-mcpu=cortex-m33").flag("-ffreestanding");
+            .flag("-ffreestanding")
+            .flag_if_supported("-fstack-usage");
     }
     if cfg!(feature = "reduced-ram") || !cfg!(feature = "full-ram") {
         build.file("native/portable.c");
