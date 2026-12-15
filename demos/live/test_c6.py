@@ -52,16 +52,15 @@ class C6Test(unittest.TestCase):
             self.assertEqual(launch.call_args.args[1][-5:],
                              ["--port", "8767", "--zenoh", "192.0.2.3:7447", str(c6.PIN)])
 
-    def test_no_flash_after_short_backup(self):
-        with tempfile.TemporaryDirectory() as folder:
-            with patch("c6.TARGET", Path(folder)), patch("c6.ELF", Path(__file__)), \
-                    patch("c6.shutil.which", return_value="espflash"), \
-                    patch("c6.subprocess.run") as run:
-                run.side_effect = lambda cmd, check: Path(cmd[-1]).touch()
-                with self.assertRaisesRegex(ValueError, "Incomplete backup"):
-                    c6.flash("mock")
-                self.assertEqual(run.call_count, 1)
-                self.assertEqual(run.call_args.args[0][1], "read-flash")
+    def test_flash_writes_directly(self):
+        with patch("c6.ELF", Path(__file__)), patch("c6.shutil.which", return_value="espflash"), \
+                patch("c6.subprocess.run") as run:
+            c6.flash("mock")
+            run.assert_called_once_with(
+                ["espflash", "flash", "--skip-update-check", "--non-interactive",
+                 "--chip", "esp32c6", "--port", "mock", "--flash-size", "4mb", str(c6.ELF)],
+                check=True,
+            )
 
 
 if __name__ == "__main__":

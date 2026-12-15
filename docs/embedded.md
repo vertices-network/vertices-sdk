@@ -33,10 +33,8 @@ reads literal assignments, including quoted values and optional `export`.
 It never runs shell commands from that file. Use a passphrase of 8–63 bytes.
 
 **Flashing replaces the bootloader, partition table and application.** Check
-the port before running this example. The launcher first saves a private 4 MiB
-backup under `target/c6/backup-*/flash.bin` and stops on a failed or short read.
-Protect the backup as sensitive device data. Move it before cleaning target
-if you need to keep it.
+the port before running this example. The launcher writes the firmware directly
+without backing up the existing flash contents.
 
 ```sh
 just c6-live /dev/cu.usbmodem14401 .env
