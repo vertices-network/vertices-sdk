@@ -2,8 +2,12 @@
 
 Use the same [Rust workload](../benchmarks/src/measure.rs) on POSIX, Embassy
 and Zephyr. The SDK owns the wire format, Merkle tree and cryptography.
-Applications provide clocks, entropy, storage and I/O. Board support packages
-and firmware upload tools stay outside the SDK.
+Applications provide clocks, entropy, storage and I/O. Keep board support and runtime wiring in
+[platforms](../platforms/) within this repository. SDK crates have no dependency
+on a board HAL. The [live recovery demo](quickstart.md#watch-a-power-cut)
+uses POSIX and the [no_std NOR journal](batch.md#power-loss-on-nor-flash).
+Embassy on the ESP32-C6-Pico is the planned first physical sensor port.
+The Embassy benchmark runs on a host and does not exercise C6 peripherals.
 
 ## Run the benchmarks
 

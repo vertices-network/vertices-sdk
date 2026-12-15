@@ -5,6 +5,7 @@ from html import escape
 DIAGRAMS = {
     'index:how-verification-works': ('From sensor to verifier', 'Payload|Metadata URI', 'Canonical leaf', 'Merkle root', 'Signed header'),
     'quickstart:inspect-the-files': ('Files for offline verification', 'Proof|Payload|URI', 'Verifier + pin', 'Verified reading'),
+    'batch:power-loss-on-nor-flash': ('Restart from the committed prefix', 'Flash slots|Trusted cursor', 'Check digest', 'Freeze and sign|Replay sealed bytes', 'Deliver + ACK'),
     'batch:wire-format': ('Contents of a disclosure', 'Leaf + index|Sibling hashes|Signed evidence', 'CBOR proof', 'Proof::decode'),
     'batch:batch-lifecycle-and-host-recovery': ('Journal lifecycle', 'Collect', 'Freeze header', 'Seal evidence', 'Publish + ack'),
     'hybrid:pin-a-record': ('Independent trust inputs', 'Provisioned keys|Epoch + range', 'Trust store', 'Authorize header'),

@@ -53,3 +53,33 @@ verify_first target/first-reading/changed.bin
 ```
 
 The last command must fail. The extra byte changes the payload digest even though both signatures on the header remain valid. Compare [other proof paths](merkle.md) or [enable replay checks](hybrid.md#historical-checks-and-ingestion).
+
+## Watch a power cut
+
+In the SDK development shell, run `just live` and open
+`http://127.0.0.1:8765/` in a browser. The POSIX process produces one
+**simulated** temperature per second. It signs every eight readings with
+public test keys. No board, RPC endpoint or wallet is needed.
+
+1. Choose **Live batch** to see the provisional SHA-384 root change as new
+   readings arrive. Select a row to pause auto-follow and trace its path.
+   **Last signed** shows a completed batch. **Inspect full evidence** shows
+   the original payload, URI, sibling hashes and both signatures.
+2. Choose **Cut power** midway through a batch, then **Restore power**.
+   The supervisor kills and restarts the process. A partial batch closes
+   on recovery. Compare the sequence numbers and verified count.
+3. Choose **Drop next ACK**. After delivery the node stops before recording
+   confirmation. Restore power to replay the same signed evidence. The
+   duplicate counter increments without accepting the readings twice.
+
+The Rust node signs with the portable provider and checks every proof with
+the host verifier against a pinned fixture. The browser independently rebuilds
+the root and selected path from leaf hashes. Each reading doubles as a
+heartbeat. The view goes offline after three seconds of silence or immediately
+when power is cut. A disconnected viewer cannot report node health.
+
+This local exercise retains ten signed batches in the viewer. Its POSIX
+checkpoint supports process restart but cannot prevent deliberate rollback.
+Stopping the supervisor with Ctrl-C clears the temporary partition and
+receiver state. Run `just live-test` for the process test and
+`just recovery-test` for [flash fault injection](batch.md#power-loss-on-nor-flash).
