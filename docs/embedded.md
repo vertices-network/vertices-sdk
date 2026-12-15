@@ -22,32 +22,49 @@ locates `riscv32-esp-elf-gcc` on PATH or under `$IDF_TOOLS_PATH/tools`
 (default `~/.espressif/tools`). You can also set the target-specific CC and AR
 variables below.
 
-Inside `nix develop`, run `just c6-test` for the host tests and `just c6-build`
-to create an ELF and application image in
-`target/c6/riscv32imac-unknown-none-elf/release/`. The board build uses an
-isolated Cargo workspace. If set, `CARGO_TARGET_DIR` replaces `target`.
+Inside `nix develop`, run `just c6-test` for host checks without credentials.
+For the board build, set `WIFI_SSID` and `WIFI_PASSWORD` in the ignored
+`platforms/embassy/esp32-c6-pico/.env`. Use a passphrase of 8–63 bytes.
+The build reads literal assignments, including quoted values and optional
+`export`. A repository-root `.env` takes precedence over the board file.
+You can also use `just c6-build path/to/settings` or pass the path after the
+port to `just c6-live`. Missing settings fall back to environment variables.
 
-Set `WIFI_SSID` and `WIFI_PASSWORD` in an ignored local `.env` file or the
-environment. The optional second argument selects a settings file. The launcher
-reads literal assignments, including quoted values and optional `export`.
-It never runs shell commands from that file. Use a passphrase of 8–63 bytes.
+**The firmware contains the Wi-Fi password in plaintext.** Keep the board,
+build cache, ELF and application image private. Run `just c6-build` to build
+in `target/c6/riscv32imac-unknown-none-elf/release/`. The board uses an
+isolated Cargo workspace. If set, `CARGO_TARGET_DIR` replaces `target`.
+Rebuild and reflash to change networks.
 
 **Flashing replaces the bootloader, partition table and application.** Check
 the port before running this example. The launcher writes the firmware directly
 without backing up the existing flash contents.
 
 ```sh
-just c6-live /dev/cu.usbmodem14401 .env
+just c6-live /dev/cu.usbmodem14401
 ```
 
-The board requests the SSID, passphrase and Unix time over native USB at
-each boot. Use a trusted cable and board. The setup line is unencrypted.
-Credentials stay out of the image, repository and console output. After
-DHCP, the launcher closes the serial port and starts the dashboard at
-`http://127.0.0.1:8767/`. It connects directly to the advertised IPv4 address
-on port 7447. Allow peer-to-peer traffic on the Wi-Fi network. After a reset,
-stop the old viewer and run `just c6-attach /dev/cu.usbmodem14401 .env`
-to repeat setup without flashing.
+The board joins Wi-Fi at boot. It waits for Unix time over native USB before
+sampling and signing. The launcher sends only the clock value, reads the DHCP
+address, releases the serial port and starts the dashboard at
+`http://127.0.0.1:8767/`. The viewer connects directly to the board on TCP
+port 7447. Allow peer-to-peer traffic on the Wi-Fi network. After a reset,
+stop the old viewer and run `just c6-attach /dev/cu.usbmodem14401` to sync
+the clock and restart the viewer without flashing.
+
+### Pico logs
+
+The firmware logs boot, Wi-Fi status, clock sync, IP address, readings, batch
+seals and panics to both native USB and UART0 at 115200 baud (8N1).
+Use the USB port after the launcher releases it. To watch startup throughout
+flashing and clock sync, connect a separate 3.3 V USB-UART adapter's RX to
+[GPIO16 (pin 1)](https://www.waveshare.com/wiki/ESP32-C6-Pico) and GND to
+pin 3. Leave the adapter's TX and power pins disconnected. Substitute your
+adapter port below. Exit with Ctrl+].
+
+```sh
+just c6-logs /dev/cu.usbserial-XXXX
+```
 
 The demo generates a synthetic temperature every second, starts at sequence
 one on boot and signs batches of eight with public fixture keys. Both Ed25519

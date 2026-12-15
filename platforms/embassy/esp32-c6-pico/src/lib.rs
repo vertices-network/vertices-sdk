@@ -10,36 +10,14 @@ use vertices_crypto_portable::{PortableMlDsa65Signer, RamMode};
 use vertices_live_zenoh::{Frame, Sample, WIDTH};
 
 pub const ENROLLMENT: &[u8] = include_bytes!("../../../../tests/fixtures/device.cbor");
-pub const READY: &str = "VERTICES-C6 READY 1";
-
-/// Decode one host setup line. No credentials are stored in the ELF or flash.
-pub fn setup<'a>(
-    line: &[u8],
-    ssid: &'a mut [u8; 32],
-    password: &'a mut [u8; 63],
-) -> Option<(u64, &'a str, &'a str)> {
-    fn field<'b>(input: &str, buf: &'b mut [u8]) -> Option<&'b str> {
-        let bytes = buf.get_mut(..input.len() / 2)?;
-        hex::decode_to_slice(input, &mut *bytes).ok()?;
-        core::str::from_utf8(bytes)
-            .ok()
-            .filter(|s| !s.contains('\0'))
-    }
-    let mut parts = core::str::from_utf8(line).ok()?.split_ascii_whitespace();
-    if parts.next()? != "VTX1" {
+/// The native USB host supplies Unix time once per boot.
+pub fn clock(line: &[u8]) -> Option<u64> {
+    let digits = line.strip_prefix(b"TIME ")?;
+    if !digits.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    let time = parts.next()?.parse().ok()?;
-    let name = field(parts.next()?, ssid)?;
-    let pass = field(parts.next()?, password)?;
-    if parts.next().is_some()
-        || name.is_empty()
-        || pass.len() < 8
-        || !(1..=253_402_300_799).contains(&time)
-    {
-        return None;
-    }
-    Some((time, name, pass))
+    let time = core::str::from_utf8(digits).ok()?.parse().ok()?;
+    (1..=253_402_300_799).contains(&time).then_some(time)
 }
 
 const TEMPERATURES: [&str; 16] = [
@@ -95,20 +73,17 @@ mod tests {
     use vertices_live_zenoh::Message;
 
     #[test]
-    fn setup_checks_boundaries() {
-        let (mut name, mut pass) = ([0; 32], [0; 63]);
-        assert_eq!(
-            setup(b"VTX1 42 412042 3132333435363738", &mut name, &mut pass),
-            Some((42, "A B", "12345678"))
-        );
+    fn clock_checks_boundaries() {
+        assert_eq!(clock(b"TIME 42"), Some(42));
         for bad in [
-            "VTX1 0 41 3132333435363738",
-            "VTX1 1 4 3132333435363738",
-            "VTX1 1 41 31",
-            "VTX1 1 00 3132333435363738",
-            "VTX1 1 41 3132333435363738 extra",
+            "TIME ",
+            "TIME 0",
+            "TIME 253402300800",
+            "TIME 42 extra",
+            "VTX1 42",
+            "42",
         ] {
-            assert!(setup(bad.as_bytes(), &mut name, &mut pass).is_none());
+            assert_eq!(clock(bad.as_bytes()), None);
         }
     }
 
