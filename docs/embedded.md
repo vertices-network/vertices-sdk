@@ -9,6 +9,45 @@ uses POSIX and the [no_std NOR journal](batch.md#power-loss-on-nor-flash).
 Embassy on the ESP32-C6-Pico is the planned first physical sensor port.
 The Embassy benchmark runs on a host and does not exercise C6 peripherals.
 
+## Direct Zenoh telemetry
+
+The [Zenoh adapter](../platforms/zenoh/src/lib.rs) uses a standalone Cargo
+workspace. It pins the `fouge/zenoh-nostd` fork and the native example's
+`async-net` revision. Run the [two-terminal demo](quickstart.md#connect-to-a-zenoh-publisher)
+to test the publisher and receiver on a host. Build the Embassy library for
+the ESP32-C6 instruction set with
+
+```sh
+cargo build --locked --release --lib --manifest-path platforms/zenoh/Cargo.toml --target riscv32imac-unknown-none-elf
+```
+
+For the board application, bring up Wi-Fi, DHCP, the Embassy network runner,
+a time driver and a hardware-backed `getrandom` 0.2 implementation. Construct
+`Config(WifiLink::new(stack).into())` and pass it with an Embassy channel's
+dynamic receiver to `serve_wifi`. It listens for one subscriber on TCP port
+7447 on all interfaces. Retry after disconnect with a delay. Use a private
+test network. Budget for 6,144-byte socket buffers in both directions,
+Zenoh codec buffers, the frame queue and signing stack. Measure actual peak
+usage on the board before selecting a signing mode.
+
+Publish one `Frame::encode(uptime, &[sample], &[])` after each committed
+reading. At seal, pass every sample in sequence and the unchanged hybrid
+evidence bytes. Use a bounded queue and nonblocking `try_send`. A full queue
+can lose visualization updates. Keep the durable delivery path independent.
+The dashboard's local subscriber verifies complete batches against its own
+enrollment and serves the browser over loopback HTTP.
+
+The demo topic is `vertices/demo/temperature/v1`. Its binary payload begins with
+a one-byte row count and four-byte uptime in seconds. Zero means one preview
+without evidence. Counts 1–8 carry that many rows followed by the SDK evidence.
+Each row holds a 64-bit sequence, a 64-bit Unix timestamp in seconds, then
+the exact UTF-8 Celsius payload (codec 1/1, up to 16 bytes) and URI (up to 128
+bytes), each prefixed by a one-byte length. Integers are big endian. These
+limits belong to the viewer. The SDK's canonical CBOR is unchanged.
+
+This is a cross-compiled transport adapter. Physical acquisition, provisioning,
+flash recovery and radio measurements remain board integration work.
+
 ## Run the benchmarks
 
 Run from the SDK root. The POSIX and Embassy host commands work in the SDK

@@ -170,10 +170,18 @@ Keep the existing POSIX, Embassy and Zephyr benchmark paths.
   readings into an auto-following log with a pause control, heartbeat age,
   online/offline transitions, batch progress, Merkle paths, root and both
   signatures. Distinguish provisional readings from verified evidence. A live
-  heartbeat does not establish reading authenticity.
+  heartbeat does not establish reading authenticity. Use the Vertices SDK
+  website styling. Keep a read-only direct Zenoh mode alongside POSIX fault
+  injection. The local subscriber connects to one publisher without a router
+  and verifies batches against an independent enrollment. Keep durable delivery
+  and authenticated ACKs separate from the dashboard.
 - **PR 10 — First physical node.** Prefer Embassy Rust on the ESP32-C6-Pico in
   `platforms/embassy/esp32-c6-pico/`. Connect a real sensor, provisioned keys,
-  a reserved flash partition, a trusted checkpoint and Wi-Fi. Repeat the failure
+  a reserved flash partition, a trusted checkpoint and Wi-Fi. Wire the
+  `platforms/zenoh` Rust `zenoh-nostd` publisher to the Embassy network stack.
+  Connect the dashboard by board IP and enrollment. Test late join, unplug,
+  reconnect and invalid signatures. Verify the journal progresses without a
+  dashboard and measure RAM during simultaneous radio and signing. Repeat the failure
   matrix on hardware and measure RAM, flash wear, latency, throughput and energy
   per reading under radio load. Retain Zephyr as a second RTOS integration.
 
