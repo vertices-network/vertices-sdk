@@ -10,8 +10,15 @@ import threading
 import time
 
 HERE = Path(__file__).resolve().parent
-FILES = {"/": ("index.html", "text/html"), "/live.js": ("live.js", "text/javascript"),
-         "/live.css": ("live.css", "text/css")}
+ASSETS = HERE.parents[1] / "docs" / "site" / "assets"
+FILES = {
+    "/": (HERE / "index.html", "text/html"),
+    "/live.js": (HERE / "live.js", "text/javascript"),
+    "/live.css": (HERE / "live.css", "text/css"),
+    "/brand.css": (ASSETS / "brand.css", "text/css"),
+    "/logo.png": (ASSETS / "vertices-network.png", "image/png"),
+    "/favicon.ico": (ASSETS / "favicon.ico", "image/x-icon"),
+}
 
 
 class Monitor:
@@ -125,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def respond(self, data, mime):
         self.send_response(200)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime.startswith("image/") else mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
@@ -139,8 +146,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(json.dumps(self.server.monitor.snapshot()).encode(), "application/json")
         if self.path not in FILES:
             return self.send_error(404)
-        name, mime = FILES[self.path]
-        self.respond((HERE / name).read_bytes(), mime)
+        path, mime = FILES[self.path]
+        data = path.read_bytes()
+        if self.path == "/brand.css":
+            # Share the docs palette without requesting remote web fonts.
+            data = b"\n".join(line for line in data.splitlines() if not line.startswith(b"@import"))
+        self.respond(data, mime)
 
     def do_POST(self):
         if not self.local() or self.headers.get("X-Vertices-Demo") != "1":
