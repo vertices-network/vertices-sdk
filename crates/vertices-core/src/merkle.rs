@@ -105,6 +105,22 @@ impl Accumulator {
 
 /// Check a zero-based leaf against a root using bottom-up sibling hashes.
 ///
+/// For example, an authenticated two-reading tree needs one sibling hash.
+/// This demonstrates inclusion only. Obtain the expected root and count
+/// from verified evidence in an application.
+///
+/// ```
+/// use vertices_core::merkle::{Accumulator, verify_inclusion};
+///
+/// let mut batch = Accumulator::new();
+/// batch.push(b"reading 1").unwrap();
+/// let sibling = batch.root().unwrap();
+/// batch.push(b"reading 2").unwrap();
+/// let root = batch.root().unwrap();
+/// verify_inclusion(&root, b"reading 2", 1, 2, &[sibling]).unwrap();
+/// assert!(verify_inclusion(&root, b"altered", 1, 2, &[sibling]).is_err());
+/// ```
+///
 /// Authenticate both `root` and `count` in the signed header. Different counts
 /// can yield identical directions and proof lengths for a given index.
 pub fn verify_inclusion(

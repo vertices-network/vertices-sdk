@@ -1,0 +1,26 @@
+# Security model
+
+A verified disclosure binds specific bytes to a device key and an authorized sequence range. Decide separately whether the device, time source and measurement process are trustworthy.
+
+## Trust boundaries
+
+The verifier obtains enrollment from an authenticated provisioning channel. A gateway can relay proofs and store payloads. Treat the gateway as untrusted. It can withhold data, replay old evidence or observe traffic.
+
+## Decide what to accept
+
+| Question | Required evidence |
+| --- | --- |
+| Did the received bytes match? | Recompute both SHA-384 digests over exact payload and URI bytes. A URI digest alone does not authenticate mutable content behind the URI. |
+| Was this leaf included? | Rebuild the signed root using the index, count and ordered sibling hashes. |
+| Which device authorized it? | Match the pin, key set, epoch and whole range. Check both suite 1 signatures. |
+| Have I processed this reading? | Use a protected [ingestion ledger](hybrid.md#historical-checks-and-ingestion). |
+| Did a publisher anchor the batch? | Validate the [event and canonical chain](batch-anchor.md#compare-an-event-offline) under your settlement policy. |
+| Is the sample recent and accurate? | Obtain independent clock, calibration and hardware evidence. |
+
+## Rotate or revoke
+
+Finish the old batch before changing keys. Retired epochs can authenticate historical readings within their final range. Revoking an epoch rejects all its readings. Protect the current pin and sequence checkpoint against rollback. Follow the [enrollment procedure](hybrid.md#pin-a-record) for recovery.
+
+## Before deployment
+
+Keep simulator keys out of deployed trust stores. Reject unsupported suites without fallback. Archive the exact signed bytes for retries and protect the external checkpoint. Low-entropy measurements can be guessed from hashes. Encrypt sensitive payloads and control access to metadata. Review [provider limitations](hybrid.md#provider-choice-and-limits) and [firmware release checks](embedded.md#key-handling-and-release-gates).
