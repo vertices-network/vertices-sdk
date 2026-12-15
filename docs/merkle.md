@@ -1,6 +1,6 @@
 # Merkle explorer
 
-Select a batch size and a reading. The highlighted path connects the disclosed leaf to the root. Orange nodes are the sibling hashes carried by the proof.
+Select a batch size and a reading. The highlighted path connects the disclosed leaf to the root. Green nodes with dashed connectors show the sibling hashes carried by the proof.
 
 ## Reconstruct the root
 

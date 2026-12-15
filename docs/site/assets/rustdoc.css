@@ -1,0 +1,25 @@
+/* Retain Rustdoc's native controls, syntax highlighting and theme selection. */
+html:root[data-theme], html:root:not([data-theme]) {
+  --font-family: var(--font);
+  --font-family-code: var(--mono);
+  --main-background-color: var(--bg);
+  --main-color: var(--fg);
+  --sidebar-background-color: var(--soft);
+  --sidebar-border-color: var(--line);
+  --sidebar-current-link-background-color: var(--tint);
+  --headings-border-bottom-color: var(--line);
+  --code-block-background-color: var(--soft);
+  --link-color: var(--link);
+  --sidebar-link-color: var(--link);
+  --mod-link-color: var(--link);
+  --trait-link-color: var(--accent);
+  --code-block-border-radius: 0;
+  --toolbar-button-border-radius: 0;
+}
+body.rustdoc :is(h1,h2,h3,.sidebar,.main-heading,.docblock) {
+  font-family: var(--font);
+}
+body.rustdoc h1 { font-weight: 400; letter-spacing: -.02em; }
+.vertices-home { display: block; margin: 22px 24px 12px; }
+.vertices-home img { display: block; width: 100%; max-width: 144px; height: auto; }
+:root:is([data-theme=dark],[data-theme=ayu]) .vertices-home img { filter: brightness(1.55); }

@@ -66,7 +66,7 @@ function treeView(count, selected) {
     const action = leaf || (!n.active && count > 8)
       ? `tabindex="0" role="button" aria-label="Select reading ${n.lo+1}" aria-pressed="${n.active}" data-leaf="${n.lo}"` : '';
     return `<g class="${state}" transform="translate(${n.x} ${n.y})" ${action}>
-      <rect x="${-w/2}" y="-17" width="${w}" height="34" rx="8"/>
+      <rect x="${-w/2}" y="-17" width="${w}" height="34"/>
       <text y="5" text-anchor="middle">${label}</text></g>`;
   }).join('');
   return `<svg role="group" aria-label="Merkle tree with reading ${selected+1} selected" style="min-width:${Math.max(300,slot*64)}px" viewBox="0 0 ${width} ${height}">${lines}${boxes}</svg>`;

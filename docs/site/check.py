@@ -42,6 +42,11 @@ for path, page in pages.items():
 assert sum(p.figures for p in pages.values()) == len(DIAGRAMS) + len(FLOWS) + 1
 assert set(p.stem for p in (OUT.parent.parent/'docs').glob('*.md')) == set(PAGES)
 manifest = json.loads((OUT/'sdk.json').read_text())
+for entry in manifest['rustdoc'].values():
+    path = OUT/entry.removeprefix(URL+'/')
+    links = Page(path).links
+    for target in ('assets/rustdoc.css', 'assets/brand.css', 'assets/vertices-network.png', 'index.html'):
+        assert any((path.parent/link).resolve() == OUT/target for link in links), (path, target)
 index = (OUT/'llms.txt').read_text()
 full = (OUT/'llms-full.txt').read_text()
 assert set(manifest['guides']) == set(PAGES.values())
