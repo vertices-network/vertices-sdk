@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Keep the C compiler, target and output directory local to this board build.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+board=platforms/embassy/esp32-c6-pico
+target=riscv32imac-unknown-none-elf
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}/c6"
+if [[ -z "${CC_riscv32imac_unknown_none_elf:-}" ]]; then
+    compiler=$(command -v riscv32-esp-elf-gcc || true)
+    if [[ -z "$compiler" ]]; then
+        for candidate in "${IDF_TOOLS_PATH:-$HOME/.espressif}"/tools/riscv32-esp-elf/*/*/bin/riscv32-esp-elf-gcc; do
+            if [[ -x "$candidate" ]]; then compiler=$candidate; fi
+        done
+    fi
+    if [[ -z "$compiler" ]]; then
+        echo "Install the ESP-IDF RISC-V GCC tools or set CC_riscv32imac_unknown_none_elf and AR_riscv32imac_unknown_none_elf." >&2
+        exit 1
+    fi
+    export CC_riscv32imac_unknown_none_elf="$compiler"
+    export AR_riscv32imac_unknown_none_elf="${compiler%gcc}ar"
+fi
+export CFLAGS_riscv32imac_unknown_none_elf="${CFLAGS_riscv32imac_unknown_none_elf:-} -march=rv32imac -mabi=ilp32"
+export VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}"
+cargo build --manifest-path "$board/Cargo.toml" --locked --release --target "$target"
+elf="$CARGO_TARGET_DIR/$target/release/vertices-c6"
+espflash save-image --skip-update-check --chip esp32c6 --flash-size 4mb "$elf" "$elf.bin"
