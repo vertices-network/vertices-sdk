@@ -25,12 +25,12 @@ function chart(rows) {
   const points = values.map((v, i) => [292 - (values.length - 1 - i) * 7.3, 47 - (v - 22.5) * 25]);
   const path = 'M' + points.map((p) => p.join(',')).join(' L');
   $('chart').innerHTML = `<defs><linearGradient id="fill" x2="0" y2="1">
-    <stop stop-color="#69ebc1" stop-opacity=".35"/><stop offset="1" stop-color="#69ebc1" stop-opacity="0"/>
+    <stop stop-color="white" stop-opacity=".35"/><stop offset="1" stop-color="white" stop-opacity="0"/>
     </linearGradient></defs>
-    <path d="M0 17H300M0 47H300M0 77H300" stroke="#ffffff26" stroke-dasharray="3 5"/>
+    <path d="M0 17H300M0 47H300M0 77H300" stroke="#ffffff88" stroke-dasharray="3 5"/>
     <path fill="url(#fill)" d="${path} L292 94 L${points[0][0]} 94 Z"/>
-    <path d="${path}" fill="none" stroke="#69ebc1" stroke-width="2.3" stroke-linejoin="round"/>
-    <circle cx="292" cy="${points.at(-1)[1]}" r="4" fill="#69ebc1" stroke="#44405e" stroke-width="2"/>`;
+    <path d="${path}" fill="none" stroke="white" stroke-width="2.3" stroke-linejoin="round"/>
+    <circle cx="292" cy="${points.at(-1)[1]}" r="4" fill="white" stroke="var(--navy)" stroke-width="2"/>`;
 }
 
 async function parentHash(left, right) {
@@ -58,15 +58,15 @@ async function tree(rows, selectedSeq) {
       if (active) siblings.push(left.active ? right.hash : left.hash);
       for (const child of [left, right]) {
         const mid = (child.y + y) / 2;
-        edges.push(`<path class="${child.active ? 'route' : ''}" fill="none" stroke="${child.active ? '#7356c4' : '#c9cbe0'}"
+        edges.push(`<path class="${child.active ? 'route' : ''}" fill="none" stroke="${child.active ? 'var(--sky)' : '#b6cad9'}"
           stroke-width="${child.active ? 2.4 : 1.5}" d="M${child.x} ${child.y}V${mid}H${x}V${y}"/>`);
       }
     }
     const label = leaf ? '#' + group[0].seq : hash.slice(0, 6);
     nodes.push(`<g ${leaf ? 'class="leaf" data-seq="' + group[0].seq + '"' : ''}>
-      <title>${hash}</title><rect x="${x - 30}" y="${y - 14}" width="60" height="28" rx="7"
-      fill="${active ? '#6952aa' : 'white'}" stroke="${active ? '#6952aa' : '#d5d6e5'}"/>
-      <text x="${x}" y="${y + 1}" fill="${active ? 'white' : '#4e4c69'}">${label}</text></g>`);
+      <title>${hash}</title><rect x="${x - 30}" y="${y - 14}" width="60" height="28" rx="3"
+      fill="${active ? 'var(--navy)' : 'white'}" stroke="${active ? 'var(--navy)' : '#bfd1df'}"/>
+      <text x="${x}" y="${y + 1}" fill="${active ? 'white' : 'var(--navy-hover)'}">${label}</text></g>`);
     return { hash, x, y, active };
   }
   const root = await visit(rows, 0, 0);
@@ -237,7 +237,7 @@ async function refresh() {
       state.online ? 'Online' : state.powered && state.age === null ? 'Starting' : 'Offline',
     );
     $('status').className = state.online ? 'good' : 'bad';
-    text('power', state.powered ? 'Cut power' : 'Restore power');
+    text('powerLabel', state.powered ? 'Cut power' : 'Restore power');
     $('power').disabled = false;
     $('drop').disabled = !state.powered;
     pressed('drop', state.drop);
