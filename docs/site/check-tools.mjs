@@ -5,9 +5,11 @@ import vm from 'node:vm';
 
 const assets = ['sdk','tools','trials','search'].map(name =>
   readFileSync('target/site/assets/'+name+'.js','utf8')).join('\n');
-const {sdkBytes, readFields, hex, headerPanel, treeLayout, median, trials, entries} = vm.runInNewContext(
-  assets+'\n;({sdkBytes,readFields,hex,headerPanel,treeLayout,median,trials,entries})');
+const {sdkBytes, readFields, hex, headerPanel, treeLayout, signatureCost, median, trials, entries} = vm.runInNewContext(
+  assets+'\n;({sdkBytes,readFields,hex,headerPanel,treeLayout,signatureCost,median,trials,entries})');
 const {instance:{exports: sdk}} = await WebAssembly.instantiate(Buffer.from(sdkBytes,'base64'));
+assert.equal(signatureCost(sdk,1), '3,373 B ÷ 1 reading = 3,373 B per reading');
+assert.equal(signatureCost(sdk,256), '3,373 B ÷ 256 readings = 13.18 B per reading');
 const payload = Buffer.from('temperature-celsius=21.5');
 new Uint8Array(sdk.memory.buffer, sdk.input(), payload.length).set(payload);
 const [ok,,header,key,sig,proof,commitment] = readFields(sdk,sdk.inspect(payload.length,0));

@@ -15,6 +15,7 @@ h1,h2,h3 {
   font-weight: 400;
 }
 h1 { font-size: clamp(38px,4vw,58px); font-weight: 300; line-height: 1.1; margin: 22px 0 16px; }
+.headline { max-width: 9em; text-wrap: balance; }
 h1+p { font-size: 18px; line-height: 1.75; margin: 0 0 22px; }
 h2 { font-size: 29px; margin: 42px 0 12px; }
 h3 { font-size: 20px; margin-top: 30px; }
@@ -263,6 +264,17 @@ article { overflow-wrap: anywhere; }
   font-weight: 500;
 }
 .controls label { display: flex; align-items: center; gap: 9px; }
+.signature-cost {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 18px;
+  font-size: 13px;
+  background: var(--soft);
+}
+.signature-cost output { color: var(--link); font-variant-numeric: tabular-nums; }
 .controls input,.controls select,textarea,dialog {
   border: 1px solid var(--line);
   background: var(--bg);
