@@ -100,8 +100,9 @@ publisher to see the connection go offline. The subscriber retries automatically
 The synthetic publisher starts its sequence at one on each launch. Restart the
 viewer to start a fresh test session if you reset the publisher's sequence.
 
-Use the board's IPv4 address and an independently provisioned enrollment file
-once its firmware runs the [Embassy publisher](embedded.md#direct-zenoh-telemetry).
+For the [ESP32-C6-Pico demo](embedded.md#esp32-c6-pico-live-demo), `just c6-live`
+flashes the board and starts a separate viewer on port 8767 after DHCP.
+For other publishers, use their IPv4 address and independent enrollment file.
 The test fixture uses public keys with **public signing seeds**. Anyone can
 sign as that test identity. Use this unencrypted demo only on a trusted link.
 
