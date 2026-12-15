@@ -1,0 +1,42 @@
+/* Shared visual language with the Vertices Network SDK roadmap. */
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap");
+
+:root {
+  --font: Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: Menlo, Monaco, Consolas, monospace;
+  --navy: #655e7a;
+  --navy-hover: #514b62;
+  --sky: #5dade2;
+  --mint: #82e0aa;
+  --signal: linear-gradient(to bottom left, #85deff, #e693ff);
+  --bg: #fff;
+  --soft: #f8fbfd;
+  --fg: #333;
+  --text: #555;
+  --muted: #666;
+  --line: #dfe6ec;
+  --accent: var(--navy);
+  --link: #226b99;
+  --tint: #eaf5fc;
+  --green: #23734f;
+  --red: #ad304c;
+  --grid: rgba(42, 134, 232, .06);
+  --mist: radial-gradient(circle at 76% 20%, rgba(230,147,255,.18), transparent 26%),
+          linear-gradient(135deg, #f8fcff, #edf8ff);
+}
+:root[data-theme="dark"], :root[data-theme="ayu"] {
+  --bg: #191824;
+  --soft: #222131;
+  --fg: #f6f5fb;
+  --text: #dfdcea;
+  --muted: #bcb8ce;
+  --line: #403e53;
+  --accent: #dabfff;
+  --link: #85deff;
+  --tint: #30304a;
+  --green: var(--mint);
+  --red: #ffa2b8;
+  --grid: rgba(133,222,255,.065);
+  --mist: radial-gradient(circle at 76% 20%, rgba(230,147,255,.14), transparent 30%),
+          linear-gradient(135deg, #201e2e, #1d2b3c);
+}

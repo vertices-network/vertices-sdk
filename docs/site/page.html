@@ -4,9 +4,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>$title · Vertices Docs</title>
 <meta name="description" content="$description">
-<link rel="icon" href="$base/assets/mark.svg">
+<link rel="icon" href="$base/assets/favicon.ico">
+<link rel="stylesheet" href="$base/assets/brand.css">
 <link rel="stylesheet" href="$base/assets/site.css">
-<script>try{document.documentElement.dataset.theme=localStorage.verticesTheme||'auto'}catch{}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.verticesTheme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
 <script defer src="$base/assets/search.js"></script>
 <script defer src="$base/assets/site.js"></script>
 $tools
@@ -15,21 +16,21 @@ $tools
 <a href="#content" class="skip">Skip to content</a>
 <header><div class="top">
 <button class="icon mobile" id="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">$menu</button>
-<a class="brand" href="$base/index.html"><img src="$base/assets/mark.svg" width="34" height="32" alt="">Vertices <span>Docs</span></a>
+<a class="brand" href="$base/index.html"><img src="$base/assets/vertices-network.png" width="144" height="44" alt="Vertices Network"><span>Docs</span></a>
 <button id="search" aria-label="Search documentation">$search<span>Search documentation</span><kbd>⌘ K</kbd></button>
 <div class="actions"><a href="$base/api/index.html">API reference</a><a href="$repo" aria-label="GitHub" class="icon">$github</a><button id="theme" class="icon" aria-label="Toggle color theme">$theme</button></div>
 </div></header>
 <div class="layout">
 <nav id="sidebar" aria-label="Documentation">$nav</nav>
 <main id="content">
-<div class="crumb"><a href="$base/index.html">Docs</a> <span>›</span> $group <button id="copy-md" data-url="$mdurl">$copy Copy Markdown</button></div>
+<div class="crumb"><a href="$base/index.html">Docs</a> <span aria-hidden="true">›</span> <span class="section-label">$group</span> <button id="copy-md" data-url="$mdurl">$copy Copy Markdown</button></div>
 <article>$body</article>
 <footer><a href="$repo/edit/main/docs/$slug.md">Edit this page ↗</a><a href="$mdurl">View Markdown</a></footer>
 <div class="pager">$pager</div>
 </main>
 <aside><strong>On this page</strong><nav aria-label="On this page">$toc</nav>
 <div class="resources"><strong>Resources</strong>
-<a href="$base/agents/index.html">$bot AI agents</a><a href="$base/llms.txt">$file llms.txt</a><a href="$repo/issues/new">$chat Give feedback</a></div>
+<a href="https://vertices.network/sdk/">$box SDK roadmap</a><a href="$base/agents/index.html">$bot AI agents</a><a href="$base/llms.txt">$file llms.txt</a><a href="$repo/issues/new">$chat Give feedback</a></div>
 </aside>
 </div>
 <dialog id="finder" aria-label="Search documentation"><form method="dialog">$search<input type="search" placeholder="Search guides, concepts and APIs" aria-label="Search" autocomplete="off"><button>Esc</button></form><div id="results"></div></dialog>

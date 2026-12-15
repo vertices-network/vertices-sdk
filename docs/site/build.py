@@ -135,11 +135,34 @@ def navigation(slug, base):
             pager += f'<a href="{base}/{route(k)}"><small>{tag}</small>{escape(PAGES[k])}</a>'
     return nav,title,pager
 
+def publish_rustdoc():
+    """Add the site theme only to the published copy, preserving standalone cargo doc."""
+    dest = OUT/'api/rust'
+    shutil.copytree(TARGET/'doc', dest, ignore=shutil.ignore_patterns('.*'))
+    for page in dest.rglob('*.html'):
+        html = page.read_text()
+        if 'name="generator" content="rustdoc"' not in html:
+            continue
+        base = os.path.relpath(OUT, page.parent)
+        styles = (
+            f'<link rel="stylesheet" href="{base}/assets/brand.css">'
+            f'<link rel="stylesheet" href="{base}/assets/rustdoc.css">'
+            f'<link rel="icon" href="{base}/assets/favicon.ico">'
+        )
+        home = (
+            f'<a class="vertices-home" href="{base}/index.html">'
+            f'<img src="{base}/assets/vertices-network.png" alt="Vertices Network docs"></a>'
+        )
+        html = html.replace('</head>', styles + '</head>', 1)
+        sidebar = '<nav class="sidebar">'
+        page.write_text(html.replace(sidebar, sidebar + home, 1))
+
+
 def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(HERE/'assets', OUT/'assets')
-    shutil.copytree(TARGET/'doc', OUT/'api/rust', ignore=shutil.ignore_patterns('.*'))
+    publish_rustdoc()
     crates = {p.parent.name.replace('_','-'):str(p.relative_to(OUT)) for p in sorted(OUT.glob('api/rust/vertices_*/index.html'))}
     if 'vertices-core' not in crates:
         raise ValueError('Build Rustdoc first')
