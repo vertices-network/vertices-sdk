@@ -1,33 +1,38 @@
+#![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
 
-//! Append-only host spool for one device. A separate, rollback-resistant
-//! checkpoint is mandatory. The file alone cannot prove freshness.
-use std::fs::{File, OpenOptions};
-use std::io::{self, Read, Seek, Write};
-use std::path::Path;
+//! Single-device journals with an external trusted checkpoint. Disable default
+//! features for the fixed-buffer NOR journal. The host file format is unchanged.
+
+use sha2::{Digest, Sha384};
 use vertices_core::{
     Error as ProtocolError,
-    batch::{
-        Batch, Evidence, Header, Keys, Leaf, MAX_EVIDENCE_BYTES, MAX_LEAF_BYTES, Proof, Suite,
-    },
+    batch::{Batch, Evidence, Header, Keys, Leaf, MAX_EVIDENCE_BYTES, Suite},
     merkle::Hash,
     sha384,
 };
 
-const READING: u8 = 1;
-const SEALED: u8 = 2;
-const ACK: u8 = 3;
+pub mod flash;
+#[cfg(feature = "std")]
+mod host;
+#[cfg(feature = "std")]
+pub use host::{Archive, Checkpoint, Journal};
 
 #[derive(Debug)]
 pub enum Error {
-    Io(io::Error),
+    #[cfg(feature = "std")]
+    Io(std::io::Error),
+    Storage,
+    Geometry,
+    ReadingTooLarge,
     Protocol(ProtocolError),
     InvalidState,
     Corrupt,
     CheckpointMismatch,
 }
-impl From<io::Error> for Error {
-    fn from(e: io::Error) -> Self {
+#[cfg(feature = "std")]
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
         Self::Io(e)
     }
 }
@@ -47,116 +52,49 @@ impl Head {
     pub fn initial(device: [u8; 16], first: u64) -> Self {
         Self {
             revision: 0,
-            digest: sha384(
-                &[
-                    b"vertices.network/spool".as_slice(),
-                    &device,
-                    &first.to_be_bytes(),
-                ]
-                .concat(),
-            ),
+            digest: Sha384::new()
+                .chain_update(b"vertices.network/spool")
+                .chain_update(device)
+                .chain_update(first.to_be_bytes())
+                .finalize()
+                .into(),
         }
     }
 
     fn extend(self, record: &[u8]) -> Result<Self, Error> {
         Ok(Self {
             revision: self.revision.checked_add(1).ok_or(Error::Corrupt)?,
-            digest: sha384(&[self.digest.as_slice(), record].concat()),
+            digest: Sha384::new()
+                .chain_update(self.digest)
+                .chain_update(record)
+                .finalize()
+                .into(),
         })
     }
 }
 
-/// Implementations must atomically compare-and-advance in durable trusted
-/// storage and reject stale revisions. Use a separate checkpoint per device.
-pub trait Checkpoint {
-    fn load(&self) -> io::Result<Head>;
-    fn advance(&mut self, previous: Head, next: Head) -> io::Result<()>;
-}
-
-pub struct Archive {
-    pub leaves: Vec<Vec<u8>>,
-    pub evidence: Vec<u8>,
-}
-
-impl Archive {
-    /// Disclose a single archived reading. The sibling subtrees partition the
-    /// remaining leaves, so building a path hashes each of them once.
-    pub fn proof(&self, index: u16) -> Result<Proof<'_>, Error> {
-        let evidence = Evidence::decode(&self.evidence, Suite::Hybrid)?;
-        if self.leaves.len() != usize::from(evidence.header().count) {
-            return Err(Error::Corrupt);
-        }
-        if index >= evidence.header().count {
-            return Err(Error::InvalidState);
-        }
-        Ok(Proof::from_leaves(index, evidence, |i| {
-            Leaf::decode(&self.leaves[usize::from(i)])
-        })?)
-    }
-}
-
-pub struct Journal<C> {
-    file: File,
-    checkpoint: C,
-    head: Head,
-    initial: Head,
+// Shared lifecycle. Storage adapters publish state only after their commit point.
+struct State {
     device: [u8; 16],
     next: Option<u64>,
     deadline: u64,
     batch: Option<Batch>,
-    sealed: Option<Vec<u8>>,
+    sealed: [u8; MAX_EVIDENCE_BYTES],
+    sealed_len: usize,
     failed: bool,
 }
 
-impl<C: Checkpoint> Journal<C> {
-    /// Replay and check the entire log. Close any interrupted batch because its
-    /// previous monotonic clock cannot safely be compared with the new one.
-    pub fn open(
-        path: &Path,
-        device: [u8; 16],
-        first: u64,
-        deadline: u64,
-        checkpoint: C,
-    ) -> Result<Self, Error> {
-        if first == 0 || deadline == 0 {
-            return Err(Error::InvalidState);
-        }
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .read(true)
-            .open(path)?;
-        file.try_lock().map_err(io::Error::from)?;
-        #[cfg(unix)]
-        File::open(
-            path.parent()
-                .filter(|p| !p.as_os_str().is_empty())
-                .unwrap_or(Path::new(".")),
-        )?
-        .sync_all()?;
-        let mut journal = Self {
-            file,
-            checkpoint,
-            head: Head::initial(device, first),
-            initial: Head::initial(device, first),
+impl State {
+    fn new(device: [u8; 16], next: Option<u64>, deadline: u64) -> Self {
+        Self {
             device,
-            next: Some(first),
+            next,
             deadline,
             batch: None,
-            sealed: None,
+            sealed: [0; MAX_EVIDENCE_BYTES],
+            sealed_len: 0,
             failed: false,
-        };
-        while let Some(record) = read_record(&mut journal.file)? {
-            journal.replay(&record)?;
-            journal.head = journal.head.extend(&record)?;
         }
-        if journal.head != journal.checkpoint.load()? {
-            return Err(Error::CheckpointMismatch);
-        }
-        if let Some(batch) = &mut journal.batch {
-            batch.flush()?;
-        }
-        Ok(journal)
     }
 
     fn ready(&self) -> Result<(), Error> {
@@ -166,23 +104,8 @@ impl<C: Checkpoint> Journal<C> {
         Ok(())
     }
 
-    fn persist(&mut self, record: &[u8]) -> Result<(), Error> {
-        // State has already moved forward. On any failure force a fresh replay
-        // before any further use, including publication or acknowledgement.
-        self.failed = true;
-        let next = self.head.extend(record)?;
-        let len = u16::try_from(record.len()).map_err(|_| Error::Corrupt)?;
-        self.file.write_all(&len.to_be_bytes())?;
-        self.file.write_all(record)?;
-        self.file.sync_all()?;
-        self.checkpoint.advance(self.head, next)?;
-        self.head = next;
-        self.failed = false;
-        Ok(())
-    }
-
     fn stage(&mut self, leaf: &Leaf, keys: Keys, now: u64) -> Result<bool, Error> {
-        if self.sealed.is_some() || keys.device_id != self.device || leaf.device_id != self.device {
+        if self.sealed_len != 0 || keys.device_id != self.device || leaf.device_id != self.device {
             return Err(Error::InvalidState);
         }
         if Some(leaf.sequence) != self.next {
@@ -201,27 +124,10 @@ impl<C: Checkpoint> Journal<C> {
         Ok(closed)
     }
 
-    /// The caller can discard its leaf only after this succeeds.
-    pub fn append(&mut self, leaf: &Leaf, keys: Keys, now: u64) -> Result<bool, Error> {
-        self.ready()?;
-        let mut bytes = [0; MAX_LEAF_BYTES];
-        let n = leaf.encode(&mut bytes)?;
-        let record = [
-            &[READING][..],
-            &keys.epoch.to_be_bytes(),
-            &keys.key_set_id,
-            &bytes[..n],
-        ]
-        .concat();
-        let closed = self.stage(leaf, keys, now)?;
-        self.persist(&record)?;
-        Ok(closed)
-    }
-
     /// On a timer tick or rotation, return a header if signing is due.
     pub fn poll(&mut self, now: u64, active: Keys) -> Result<Option<Header>, Error> {
         self.ready()?;
-        if self.sealed.is_some() {
+        if self.sealed_len != 0 {
             return Ok(None);
         }
         if let Some(batch) = &mut self.batch
@@ -234,7 +140,7 @@ impl<C: Checkpoint> Journal<C> {
 
     pub fn flush(&mut self) -> Result<Header, Error> {
         self.ready()?;
-        if self.sealed.is_some() {
+        if self.sealed_len != 0 {
             return Err(Error::InvalidState);
         }
         Ok(self.batch.as_mut().ok_or(Error::InvalidState)?.flush()?)
@@ -243,115 +149,26 @@ impl<C: Checkpoint> Journal<C> {
     fn set_evidence(&mut self, bytes: &[u8]) -> Result<(), Error> {
         let evidence = Evidence::decode(bytes, Suite::Hybrid)?;
         let batch = self.batch.as_mut().ok_or(Error::InvalidState)?;
-        if self.sealed.is_some() || !batch.is_closed() || *evidence.header() != batch.flush()? {
+        if self.sealed_len != 0 || !batch.is_closed() || *evidence.header() != batch.flush()? {
             return Err(Error::InvalidState);
         }
-        self.sealed = Some(bytes.to_vec());
+        self.sealed[..bytes.len()].copy_from_slice(bytes);
+        self.sealed_len = bytes.len();
         Ok(())
-    }
-
-    /// Accept only the signer's output for the frozen header. Signature
-    /// verification belongs to the caller's trusted signing layer.
-    pub fn seal(&mut self, bytes: &[u8]) -> Result<(), Error> {
-        self.ready()?;
-        self.set_evidence(bytes)?;
-        self.persist(&[&[SEALED][..], bytes].concat())
     }
 
     pub fn pending_publication(&self) -> Result<Option<&[u8]>, Error> {
         self.ready()?;
-        Ok(self.sealed.as_deref())
+        Ok((self.sealed_len != 0).then_some(&self.sealed[..self.sealed_len]))
     }
 
     fn clear(&mut self, digest: &[u8]) -> Result<(), Error> {
-        let bytes = self.sealed.as_ref().ok_or(Error::InvalidState)?;
+        let bytes = self.pending_publication()?.ok_or(Error::InvalidState)?;
         if sha384(bytes) != digest {
             return Err(Error::InvalidState);
         }
-        self.sealed = None;
+        self.sealed_len = 0;
         self.batch = None;
         Ok(())
     }
-
-    /// Supply the SHA-384 digest of the bytes confirmed by the publisher.
-    pub fn acknowledge(&mut self, digest: Hash) -> Result<(), Error> {
-        self.ready()?;
-        self.clear(&digest)?;
-        self.persist(&[&[ACK][..], &digest].concat())
-    }
-
-    /// Recover canonical leaves and sealed evidence after acknowledgement.
-    /// Rescan the log and validate the checkpoint before returning any bytes.
-    pub fn archived_batch(&mut self, first_sequence: u64) -> Result<Option<Archive>, Error> {
-        self.ready()?;
-        self.file.rewind()?;
-        let mut head = self.initial;
-        let mut leaves = Vec::new();
-        let mut result = None;
-        while let Some(record) = read_record(&mut self.file)? {
-            head = head.extend(&record)?;
-            match record.as_slice() {
-                [READING, rest @ ..] if rest.len() >= 52 => {
-                    if leaves.len() == usize::from(vertices_core::merkle::MAX_LEAVES) {
-                        return Err(Error::Corrupt);
-                    }
-                    leaves.push(rest[52..].to_vec());
-                }
-                [SEALED, evidence @ ..] => {
-                    if Evidence::decode(evidence, Suite::Hybrid)?
-                        .header()
-                        .first_sequence
-                        == first_sequence
-                    {
-                        result = Some(Archive {
-                            leaves: std::mem::take(&mut leaves),
-                            evidence: evidence.to_vec(),
-                        });
-                    }
-                    leaves.clear();
-                }
-                [ACK, ..] => (),
-                _ => return Err(Error::Corrupt),
-            }
-        }
-        if head != self.head || head != self.checkpoint.load()? {
-            return Err(Error::CheckpointMismatch);
-        }
-        Ok(result)
-    }
-
-    fn replay(&mut self, record: &[u8]) -> Result<(), Error> {
-        match record {
-            [READING, rest @ ..] if rest.len() >= 52 => {
-                let keys = Keys {
-                    device_id: self.device,
-                    epoch: u32::from_be_bytes(rest[..4].try_into().map_err(|_| Error::Corrupt)?),
-                    key_set_id: rest[4..52].try_into().map_err(|_| Error::Corrupt)?,
-                };
-                self.stage(&Leaf::decode(&rest[52..])?, keys, 0)?;
-            }
-            [SEALED, bytes @ ..] => {
-                self.flush()?;
-                self.set_evidence(bytes)?;
-            }
-            [ACK, digest @ ..] => self.clear(digest)?,
-            _ => return Err(Error::Corrupt),
-        }
-        Ok(())
-    }
-}
-
-fn read_record(file: &mut File) -> Result<Option<Vec<u8>>, Error> {
-    let mut prefix = [0; 2];
-    if file.read(&mut prefix[..1])? == 0 {
-        return Ok(None);
-    }
-    file.read_exact(&mut prefix[1..])?;
-    let len = usize::from(u16::from_be_bytes(prefix));
-    if !(1..=MAX_EVIDENCE_BYTES + 1).contains(&len) {
-        return Err(Error::Corrupt);
-    }
-    let mut bytes = vec![0; len];
-    file.read_exact(&mut bytes)?;
-    Ok(Some(bytes))
 }
