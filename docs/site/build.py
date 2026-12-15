@@ -92,6 +92,8 @@ def render(slug, base, source, crates):
         label = tokens[i+1].content
         anchor = re.sub(r'[^a-z0-9 -]', '', label.lower()).replace(' ', '-')
         t.attrSet('id', anchor)
+        if slug == 'index' and t.tag == 'h1':
+            t.attrSet('class', 'headline')
         if t.tag == 'h2':
             toc.append(f'<a href="#{anchor}">{escape(label)}</a>')
         extra = ''
@@ -106,7 +108,7 @@ def render(slug, base, source, crates):
             parts.append((i+3, extra))
     if slug == 'index':
         ends = [i+1 for i,t in enumerate(tokens) if t.type == 'paragraph_close']
-        parts += [(ends[0], '<div class="cta"><a href="./quickstart/index.html">Get started <span>→</span></a><a href="./api/index.html">API reference</a></div>'),
+        parts += [(ends[0], '<div class="cta"><a href="./quickstart/index.html">Get started <span>→</span></a><a href="./batch/index.html">Explore the protocol</a></div>'),
                   (ends[1], widget(slug))]
     for pos,html in sorted(parts, reverse=True):
         token = Token('html_block', '', 0, content=html)

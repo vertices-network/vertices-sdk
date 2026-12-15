@@ -13,6 +13,8 @@ const { chromium } = require('playwright-core');
     await page.route('https://fonts.googleapis.com/**', route =>
       route.fulfill({ contentType: 'text/css', body: '' }));
     await page.goto('/');
+    await page.getByRole('heading', {name:'Sign at the source. Verify anywhere.', exact:true}).waitFor();
+    await page.getByText('674.6 B per reading').waitFor();
     assert(await page.locator('.brand img').evaluate(img => img.naturalWidth > 0));
     assert.equal(await page.locator('.cta a').first().evaluate(a =>
       getComputedStyle(a).backgroundColor), 'rgb(101, 94, 122)');
@@ -23,6 +25,7 @@ const { chromium } = require('playwright-core');
     await page.locator('.explore').click();
     await page.getByText('1 sibling · 48 B').waitFor();
     await page.locator('#count').fill('256');
+    await page.getByText('13.18 B per reading').waitFor();
     await page.getByText('8 siblings · 384 B').waitFor();
     await page.getByRole('checkbox').check();
     await page.getByText('Root mismatch').waitFor();

@@ -39,6 +39,12 @@ const DEVICE: [u8; 16] = *b"vertices-device1";
 const CODEC: PayloadCodec = PayloadCodec { id: 1, version: 1 };
 const URI: &[u8] = b"ipfs://bafy-vertices-reference-example";
 
+/// Raw signature bytes shared by the batch, excluding CBOR framing and proof data.
+#[unsafe(no_mangle)]
+pub extern "C" fn hybrid_signature_bytes() -> usize {
+    vertices_core::ED25519_SIGNATURE_LEN + vertices_core::batch::PQ_SIGNATURE_BYTES
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn inspect(len: usize, tamper: bool) -> usize {
     INPUT.with_borrow(|b| {

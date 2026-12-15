@@ -1,10 +1,16 @@
-# Vertices SDK
+# Sign at the source. Verify anywhere.
 
-Sign sensor readings on a device and verify them anywhere. With Vertices, you can share a single reading from a batch while keeping the other payloads private.
+The Vertices SDK brings quantum-resistant hybrid signatures to embedded devices. Sign up to 256 sensor readings together, then use a Merkle proof to verify one without revealing the rest.
 
 ## Explore a Merkle proof
 
-Select a reading to see which hashes a verifier needs to reconstruct the root.
+Increase the batch size to see the signature cost per reading fall. Select a reading to trace its proof back to the root.
+
+## Why batch signatures?
+
+[Hybrid signing](hybrid.md) pairs Ed25519 with quantum-resistant ML-DSA-65. The two signatures take **3,373 bytes** together. The device signs a header containing the Merkle root, so one signature pair covers the entire batch.
+
+Across 256 readings, that averages **13.18 bytes per reading** when you store the signatures once. Each [standalone proof](merkle.md#size-a-proof) still carries both full signatures and the hashes needed to verify that reading.
 
 ## Start building
 
@@ -15,7 +21,7 @@ Select a reading to see which hashes a verifier needs to reconstruct the root.
 
 ## How verification works
 
-The device hashes each payload and its metadata URI, then packs the hashes into a canonical leaf. A batch groups up to 256 leaves under one Merkle root. In hybrid mode the device signs the same header with Ed25519 and ML-DSA-65.
+The device hashes each payload and its metadata URI, then packs the hashes into a canonical leaf. The verifier combines that leaf with the sibling hashes in the proof and checks that the result matches the signed Merkle root.
 
 A verifier needs **one proof, the original payload, the exact URI bytes and independently trusted keys**. It checks the signed range and root before accepting that reading. A [Base event](batch-anchor.md) can provide a separate publication record.
 

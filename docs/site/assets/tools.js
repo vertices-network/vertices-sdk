@@ -72,12 +72,20 @@ function treeView(count, selected) {
   return `<svg role="group" aria-label="Merkle tree with reading ${selected+1} selected" style="min-width:${Math.max(300,slot*64)}px" viewBox="0 0 ${width} ${height}">${lines}${boxes}</svg>`;
 }
 
+function signatureCost(wasm, count) {
+  const total = wasm.hybrid_signature_bytes();
+  const average = (total / count).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  return `${total.toLocaleString('en-US')} B ÷ ${count} ${count === 1 ? 'reading' : 'readings'} = ${average} B per reading`;
+}
+
 function showTree(el, wasm) {
   const full = location.pathname.includes('/merkle/');
   el.innerHTML = `<div class="controls">
     <label>Batch size <input id="count" type="number" min="1" max="256" value="5"></label>
     <label>Reading <select id="reading"></select></label>
     <button class="reset">Reset</button></div>
+    <div class="signature-cost"><strong>Hybrid signatures stored once</strong>
+      <output for="count"></output></div>
     <div class="plot"></div>
     <div class="legend"><span>Selected reading</span><span>Sibling hash</span><span>Proof path</span></div>
     <div class="metrics" aria-live="polite"></div>
@@ -94,6 +102,7 @@ function showTree(el, wasm) {
     }
     const selected = Math.min(n-1, idx);
     reading.value = String(selected);
+    el.querySelector('output').value = signatureCost(wasm, n);
     plot.innerHTML = treeView(n, selected);
     const [valid, root, leaf, proof] = readFields(wasm, wasm.tree(n,selected,!!tamper?.checked));
     const k = proof.length / 48;
