@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import c6
+import c6_wifi
 
 
 class SerialFixture:
@@ -22,29 +23,41 @@ class SerialFixture:
 
 
 class C6Test(unittest.TestCase):
-    def test_setup(self):
+    def test_build_settings(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / ".envrc"
             path.write_text('use flake\nexport WIFI_SSID="A B"\nWIFI_PASSWORD=\'12345678\'\n')
-            wifi = c6.credentials(path)
-        link = SerialFixture(b"ESP-ROM:esp32c6\n", b"VERTICES-C6 READY 1\r\n",
+            out = Path(folder)
+            c6_wifi.prepare(path, out)
+            self.assertEqual((out / "ssid").read_bytes(), b"A B")
+            self.assertEqual((out / "password").read_bytes(), b"12345678")
+            self.assertEqual((out / "password").stat().st_mode & 0o077, 0)
+            path.write_text('WIFI_SSID=test\nWIFI_PASSWORD="too few"\n')
+            with self.assertRaises(ValueError):
+                c6_wifi.prepare(path, out)
+
+    def test_clock_only(self):
+        link = SerialFixture(b"ESP-ROM:esp32c6\n", b"VERTICES-C6 CLOCK\r\n",
                              b"VERTICES-C6 ASSOCIATED\n", b"VERTICES-C6 IP 192.0.2.3\n")
-        log = io.StringIO()
-        with patch("c6.time.time", return_value=42), redirect_stdout(log):
-            self.assertEqual(c6.provision(link, wifi), "192.0.2.3:7447")
-        self.assertEqual(link.writes, [b"VTX1 42 412042 3132333435363738\n"])
-        self.assertNotIn("12345678", log.getvalue())
-        self.assertNotIn("3132333435363738", log.getvalue())
+        with patch("c6.time.time", return_value=42), redirect_stdout(io.StringIO()):
+            self.assertEqual(c6.sync_clock(link), "192.0.2.3:7447")
+        self.assertEqual(link.writes, [b"TIME 42\n"])
+
+    def test_old_firmware_requires_reflash(self):
+        link = SerialFixture(b"VERTICES-C6 READY 1\n")
+        with self.assertRaisesRegex(ValueError, "Reflash"):
+            c6.sync_clock(link)
+        self.assertFalse(link.writes)
 
     def test_no_setup_on_an_unrecognized_or_already_running_device(self):
         link = SerialFixture(b"READY\n", b"VERTICES-C6 IP 192.0.2.1\n")
-        self.assertEqual(c6.provision(link, (b"network", b"password")), "192.0.2.1:7447")
+        self.assertEqual(c6.sync_clock(link), "192.0.2.1:7447")
         self.assertFalse(link.writes)
         with self.assertRaises(ValueError):
-            c6.provision(SerialFixture(b"VERTICES-C6 PANIC\n"), (b"", b""))
+            c6.sync_clock(SerialFixture(b"VERTICES-C6 PANIC\n"))
 
     def test_attach_hands_dhcp_address_to_dashboard(self):
-        with patch("c6.SUBSCRIBER", Path(__file__)), patch("c6.credentials", return_value=(b"a", b"b")), \
+        with patch("c6.SUBSCRIBER", Path(__file__)), \
                 patch("c6.attach", return_value="192.0.2.3:7447"), patch("c6.flash") as flash, \
                 patch("c6.sys.argv", ["c6.py", "--port", "mock"]), patch("c6.os.execv") as launch:
             c6.main()

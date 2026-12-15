@@ -72,7 +72,8 @@ For a direct connection, run `just live-publisher` and, in a second shell,
 `just live-zenoh 127.0.0.1:7447 tests/fixtures/device.cbor`. Open
 `http://127.0.0.1:8766/` for the [read-only Zenoh view](docs/quickstart.md#connect-to-a-zenoh-publisher).
 This example uses a synthetic host publisher. The [ESP32-C6-Pico guide](docs/embedded.md#esp32-c6-pico-live-demo)
-covers `just c6-build`, `just c6-live` and USB setup for the Embassy firmware.
+covers `just c6-build`, `just c6-live` and UART logs for the Embassy firmware.
+The C6 demo embeds local Wi-Fi credentials in its firmware.
 
 ## Verify one reading from a batch
 

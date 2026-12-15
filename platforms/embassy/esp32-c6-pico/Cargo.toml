@@ -21,7 +21,6 @@ vertices-core = { path = "../../../crates/vertices-core" }
 vertices-crypto = { path = "../../../crates/vertices-crypto", features = ["software"] }
 vertices-crypto-portable = { path = "../../../crates/vertices-crypto-portable", features = ["reduced-ram"] }
 vertices-live-zenoh = { path = "../../zenoh" }
-hex = { version = "0.4", default-features = false }
 
 [target.'cfg(target_os = "none")'.dependencies]
 embassy-executor = "0.9.1"
