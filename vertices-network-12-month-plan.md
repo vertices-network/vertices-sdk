@@ -10,13 +10,13 @@ The first product is an **authenticated physical-observation protocol**:
 
 At the end of the project, Vertices should be able to say:
 
-> We provide a Rust Zephyr-ready SDK that gives physical devices hardware-rooted, cryptographically verifiable observations and an economic identity anchored on public infrastructure.
+> We provide a portable Rust SDK that gives physical devices hardware-rooted, cryptographically verifiable observations and an economic identity anchored on public infrastructure.
 
 The commercial question remains central: prove that a device manufacturer or DePIN operator will pay for this capability. The long-term path is deliberately staged: **open protocol → embedded identity SDK → machine-economy infrastructure**.
 
 ## v0.1 product definition
 
-Build a greenfield Rust workspace for an ESP32-connected device that publishes authenticated sensor observations directly to Base Sepolia.
+Build a portable Rust SDK for authenticated sensor observations. Start with offline verification of Ed25519 and ML-DSA-65 signatures over Merkle batches. Base publication is a separate, optional integration.
 
 - `vertices-core` is strict `#![no_std]`, allocator-free, and fixed-buffer only.
 - The signed observation **envelope** is deterministically encoded as CBOR and contains its protocol/encoding version, device ID, monotonic sequence, timestamp, payload hash, metadata-URI hash, and Ed25519 signature.
@@ -121,7 +121,7 @@ In addition to the monotonic counter, chaining gives stronger evidence of deleti
 | `vertices-core`               | Allocator-free canonical CBOR, bounds checking, deterministic hashes, domain separation, observation validation, and replay controls. |
 | `vertices-crypto`             | `Ed25519Signer` and `EvmSigner` traits; production code never receives raw private keys.                                              |
 | `vertices-base`               | Minimal ABI encoder, EIP-1559 construction, and caller-supplied RPC transport; no full network client in the `no_std` core.           |
-| ESP32 adapter                 | Traits for secure storage, monotonic counter, clock, Wi-Fi transport, and entropy.                                                    |
+| Platform adapters             | POSIX, Embassy and Zephyr implementations of storage, clock, transport and entropy.                                                    |
 | `VerticesAttestationRegistry` | Device registration, key rotation, authorization, sequence enforcement, and complete commitment events on Base Sepolia.               |
 | `vertices-sim`                | Desktop reference device that signs, submits, and independently verifies a complete flow.                                             |
 
@@ -150,20 +150,37 @@ Observation -> canonical CBOR -> SHA-256 -> Ed25519 signature
 
 **Exit artifacts:** SDK skeleton, registry contract, published testnet deployment details, known EIP-1559 vectors, and an end-to-end integration guide covering funding, registration, RPC configuration, and metadata storage.
 
-### P1 — Make the ESP32 real
+### P1 — Keep readings verifiable through power loss
 
-Move the unchanged protocol to an ESP32 with Wi-Fi, a sensor, two keys, and a monotonic sequence source. This milestone validates constrained-device fitness, not production-grade key protection.
+Keep SDK crates allocation-free on embedded targets. Put platform implementations
+in this repository under `platforms/`, with a separate build for each board.
+Dependencies point from applications and board support into the SDK. No HAL,
+RTOS, Wi-Fi stack or board pin mapping belongs in the protocol or journal.
+Keep the existing POSIX, Embassy and Zephyr benchmark paths.
 
-Measure and document:
+- **PR 8 — Durable acquisition.** Share the batch lifecycle between the host and a
+  bounded NOR journal. Commit the original payload, URI and sequence before
+  reporting success. Freeze a partial batch on reboot, persist signed evidence
+  before delivery and retry identical bytes until acknowledged. Inject cuts
+  during erase, append, signing, seal, transmission and acknowledgement. Start
+  with the POSIX test node and a local live view driven by real signed fixtures.
+- **PR 9 — Receiver and live telemetry.** Connect the view to a transport-neutral
+  receiver. Verify each disclosure against pinned keys, persist receiver state,
+  suppress duplicates, flag gaps and authenticate acknowledgements. Stream live
+  readings into an auto-following log with a pause control, heartbeat age,
+  online/offline transitions, batch progress, Merkle paths, root and both
+  signatures. Distinguish provisional readings from verified evidence. A live
+  heartbeat does not establish reading authenticity.
+- **PR 10 — First physical node.** Prefer Embassy Rust on the ESP32-C6-Pico in
+  `platforms/embassy/esp32-c6-pico/`. Connect a real sensor, provisioned keys,
+  a reserved flash partition, a trusted checkpoint and Wi-Fi. Repeat the failure
+  matrix on hardware and measure RAM, flash wear, latency, throughput and energy
+  per reading under radio load. Retain Zephyr as a second RTOS integration.
 
-- flash and RAM use;
-- CBOR and transaction sizes;
-- Ed25519 and secp256k1 signing latency;
-- Wi-Fi/RPC overhead and retry behavior;
-- energy per observation; and
-- behavior across failure, reboot, and reconnect scenarios.
-
-**Success gate:** a real sensor repeatedly produces valid, independently verifiable Base Sepolia commitments within agreed memory, timing, and reliability budgets. Production crates remain `no_std` and allocator-free under cross-compilation.
+**Success gate** — Interrupt a node while collecting and uploading. After restart
+an independent receiver verifies each recovered reading, accepts each sequence
+only once and highlights gaps. An invalid or missing checkpoint stops the node.
+Publish measurements with the board, firmware and workload identified.
 
 ### P2 — Hardware-rooted security
 
@@ -321,7 +338,7 @@ The following checks apply throughout the plan:
 - Validate EIP-1559 serialization against known transaction vectors.
 - Contract-test registration, unauthorized submission, duplicate/non-monotonic sequences, key rotation, and every emitted event field.
 - Run a real Base Sepolia end-to-end test from `vertices-sim` and later from ESP32 hardware.
-- Cross-compile the `no_std` core and ESP32 adapter; continuously enforce that production crates do not enable `std` or allocation.
+- Cross-compile the `no_std` SDK and board adapters; continuously enforce that production crates do not enable `std` or allocation.
 - Maintain a concise threat model covering key extraction, replay, sequence rollback, firmware downgrade, transport tampering, registration abuse, and relayer misuse.
 
 ## Explicit non-goals for this project
@@ -339,7 +356,7 @@ The following checks apply throughout the plan:
 ## Six end-of-project deliverables
 
 1. **`rust-vertices-sdk`** — a production-quality, allocator-free `no_std` core with stable protocol, crypto, Base, and adapter boundaries.
-2. **ESP32 reference implementation** — a real sensor producing signed observations and anchoring them on Base.
+2. **Embassy reference node** — a real sensor streaming recoverable signed batches to the live viewer, with optional Base anchoring.
 3. **Hardware-rooted implementation** — at least one secure-element backend and one secure-MCU/secure-hardware path, with non-exportable keys.
 4. **Verifiable machine identity** — device identity, firmware measurement, and—when P3a is completed—hardware-state attestation combined into a publicly verifiable model.
 5. **Gasless/relayed publishing** — a fleet-suitable route that does not require every device to manage ETH.
