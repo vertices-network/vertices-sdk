@@ -71,8 +71,9 @@
               openssl.bin
               baseFoundry
               solc
+              espflash
               just
-              (python3.withPackages (ps: [ ps.markdown-it-py ps.pygments ]))
+              (python3.withPackages (ps: [ ps.markdown-it-py ps.pygments ps.pyserial ]))
               pre-commit
               jq
               git

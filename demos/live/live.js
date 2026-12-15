@@ -139,12 +139,16 @@ function render() {
   text('device', s.device || 'Starting…');
   $('controls').hidden = Boolean(s.endpoint);
   $('peer').hidden = !s.endpoint;
-  text('source', s.endpoint ? 'Zenoh · Direct TCP' : 'POSIX simulator');
+  const c6Demo = s.fixture && latest?.uri === 'urn:vertices:demo:esp32-c6:synthetic-temperature';
+  text(
+    'source',
+    c6Demo ? 'ESP32-C6 demo · Zenoh' : s.endpoint ? 'Zenoh · Direct TCP' : 'POSIX simulator',
+  );
   text('peer', s.endpoint ? 'Read only · ' + s.endpoint : '');
   text(
     'profile',
     s.endpoint
-      ? '· Temperature' + (s.fixture ? ' · Public test keys' : '')
+      ? (c6Demo ? '· Simulated temperature' : '· Temperature') + (s.fixture ? ' · Public test keys' : '')
       : '· Simulated temperature · 1 Hz',
   );
   text(
