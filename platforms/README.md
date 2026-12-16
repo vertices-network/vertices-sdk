@@ -15,6 +15,7 @@ linker, panic handler or feature selection for other platforms.
   [direct link walkthrough](../docs/quickstart.md#connect-to-a-zenoh-publisher).
 - [Embassy on the ESP32-C6-Pico](embassy/esp32-c6-pico/) runs a synthetic
   temperature source with reduced-RAM signing and a direct Zenoh listener.
+  The board owns SNTP bootstrap and LAN discovery. Sampling runs without a viewer.
   See the [build and flash steps](../docs/embedded.md#esp32-c6-pico-live-demo).
   A real sensor, protected cursor and durable flash adapter are still pending.
 - The [Zephyr benchmark](../benchmarks/zephyr/) exercises the C interface.

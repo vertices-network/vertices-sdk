@@ -134,14 +134,17 @@ docs: docs-build
 c6-build wifi_file=".env":
     scripts/build-c6.sh {{quote(wifi_file)}}
 
-# Flash the physical C6, sync its clock over USB and subscribe to its Wi-Fi address.
-c6-live port wifi_file=".env": (c6-build wifi_file)
-    CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}/c6" cargo build --locked --manifest-path platforms/zenoh/Cargo.toml --bin vertices-live-zenoh
+# Flash the standalone node without running a dashboard.
+c6-flash port wifi_file=".env": (c6-build wifi_file)
     python3 -B demos/live/c6.py --flash --port {{quote(port)}}
 
-# Reconnect to an already flashed C6 after a reset.
-c6-attach port:
-    python3 -B demos/live/c6.py --port {{quote(port)}}
+# Flash, then find the node over Wi-Fi and open the local viewer.
+c6-live port wifi_file=".env": (c6-flash port wifi_file) c6-attach
+
+# Locate a Pico on the LAN or specify its IPv4 address. No USB required.
+c6-attach address="auto":
+    CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}/c6" cargo build --locked --manifest-path platforms/zenoh/Cargo.toml --bin vertices-live-zenoh
+    python3 -B demos/live/c6.py --address {{quote(address)}}
 
 # Watch UART0 or native USB logs at 115200 baud. Exit with Ctrl+C.
 c6-logs port:

@@ -13,6 +13,7 @@ DIAGRAMS = {
     'security:trust-boundaries': ('Inputs to the verifier', 'Gateway → proof|Authority → pin', 'Local checks', 'Admission ledger'),
     'security:rotate-or-revoke': ('Epoch transitions', 'Active', 'Retire → history only|Revoke → reject all'),
     'inspector:what-changes': ('Suite 0 digest boundaries', 'Payload + URI', 'SHA-384 leaf fields', 'Signed tree header', 'SHA-256 of proof'),
+    'embedded:esp32-c6-pico-live-demo': ('Pico startup without a viewer', 'Wi-Fi + DHCP', 'SNTP clock', 'Sample at 1 Hz', 'Sign every 8'),
     'embedded:run-the-benchmarks': ('One workload across three runtimes', 'POSIX|Embassy|Zephyr', 'Paired trials', 'CSV capture', 'Median ratios'),
     'embedded:sign-a-batch-from-c': ('Application boundary', 'C caller', 'Fixed buffers', 'Rust SDK', 'Key provider'),
     'batch-anchor:cut-over-a-device': ('One-way registry transition', 'Epoch 0', 'Activate epoch', 'Batches only', 'Higher epoch'),
