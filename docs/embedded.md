@@ -44,41 +44,78 @@ without backing up the existing flash contents.
 just c6-live /dev/cu.usbmodem14401
 ```
 
-The board joins Wi-Fi at boot. It waits for Unix time over native USB before
-sampling and signing. The launcher sends only the clock value, reads the DHCP
-address, releases the serial port and starts the dashboard at
-`http://127.0.0.1:8767/`. The viewer connects directly to the board on TCP
-port 7447. Allow peer-to-peer traffic on the Wi-Fi network. After a reset,
-stop the old viewer and run `just c6-attach /dev/cu.usbmodem14401` to sync
-the clock and restart the viewer without flashing.
+Use `just c6-flash /dev/cu.usbmodem14401` to flash the node without
+starting a viewer. Once flashed, it can boot from a USB power supply.
+The Pico joins Wi-Fi, obtains an IPv4 address by DHCP and synchronizes its
+clock over SNTP. It starts collecting and signing without a serial connection
+or a subscriber. USB and UART are optional log outputs.
+
+### Network time
+
+The default server is [time.cloudflare.com](https://developers.cloudflare.com/time-services/ntp/usage/).
+Allow DNS and outbound UDP port 123. For an isolated LAN, set
+`C6_NTP_SERVER` in the build environment to a local NTPv4 server's IPv4
+address or hostname. For example, replace the example address before flashing.
+
+```sh
+C6_NTP_SERVER=192.0.2.10 just c6-flash /dev/cu.usbmodem14401
+```
+
+The board checks the reply source, request ID, server status and timestamp.
+Until the first valid reply it waits to sample and retries with backoff
+from 16 seconds up to five minutes. It syncs once per boot and uses the
+monotonic timer afterwards, even through Wi-Fi outages. Clock drift can
+accumulate. SNTP is unauthenticated. A signature binds the reported time
+to the reading but cannot establish clock accuracy.
+
+### Attach over Wi-Fi
+
+`just c6-live` combines flashing and attachment. For an already flashed node,
+run either command below on a computer on the same trusted network.
+
+```sh
+just c6-attach
+# Or specify the board's address if broadcasts are blocked
+just c6-attach 192.0.2.42
+```
+
+Open the dashboard at `http://127.0.0.1:8767/`. The first command sends a local
+IPv4 broadcast on UDP port 7448 every two seconds for up to 90 seconds.
+The Pico replies to the requesting host with the probe ID and its clock
+status. The launcher uses the first ready responder's source address. Choose
+an explicit IP if several nodes are present. Discovery is unauthenticated.
+The local subscriber verifies signed batches against its own enrollment.
+
+One Zenoh subscriber at a time connects directly over TCP port 7447.
+Stop the viewer with Ctrl+C and attach again later. The Pico keeps signing.
+Missed batches are not replayed. The subscriber retries the same IP after a
+link interruption. Restart the viewer after a DHCP address change or board
+reset, since this demo restarts its sequence at one on boot.
 
 ### Troubleshooting startup
 
-Both launcher commands print the board's serial output. If startup stalls,
-close any other serial monitor, then run `just c6-attach /dev/cu.usbmodem14401`.
-This leaves the flashed application in place. The launcher opens the port
-with DTR and RTS released.
-
-| Last output | What to check |
+| Symptom | What to check |
 | --- | --- |
-| No serial data | Check the native USB port. Tap RESET once with BOOT released when prompted. |
-| Repeated `rst:` | Capture the reset reason and any panic text above it. |
-| `ASSOCIATED`, then repeated `CLOCK` | Wi-Fi is up. The board needs time from the launcher. A passive log viewer cannot supply it. |
-| `Sent Unix time over USB.`, then repeated `CLOCK` | Check that the native USB port is in use and no other reader is attached. |
-| `CLOCK SYNCED` with `RETRY` | Check the 2.4 GHz network and the settings used to build the image. |
-| `CLOCK SYNCED` and `ASSOCIATED` without `IP` | Check DHCP on the local network. |
+| No Pico discovered | Check the Wi-Fi network, client isolation and local UDP 7448. Try `just c6-attach` with the IP from DHCP or the logs. |
+| Pico waiting for SNTP | Check DNS and UDP 123, or build with a reachable local time server. |
+| Repeated `CLOCK` requests | Older firmware still needs the USB clock. Flash the updated image once. |
+| Repeated `RETRY` before association | Check the 2.4 GHz network and the settings used to build the image. |
+| `ASSOCIATED` without `IP` | Check DHCP on the local network. |
+| Clock synced but viewer offline | Check peer-to-peer TCP 7447 and close any other subscriber. |
 
 ### Pico logs
 
 The firmware logs boot, Wi-Fi status, clock sync, IP address, readings, batch
 seals and panics to both native USB and UART0 at 115200 baud (8N1).
-Use the USB port after the launcher releases it. To watch startup throughout
+Use the USB port once flashing finishes. To watch startup throughout
 flashing and clock sync, connect a separate 3.3 V USB-UART adapter's RX to
 [GPIO16 (pin 1)](https://www.waveshare.com/wiki/ESP32-C6-Pico) and GND to
 pin 3. Leave the adapter's TX and power pins disconnected. Substitute your
 adapter port below. This command only listens. Exit with Ctrl+C.
 
 ```sh
+just c6-logs /dev/cu.usbmodem14401
+# Or use a separate UART adapter
 just c6-logs /dev/cu.usbserial-XXXX
 ```
 

@@ -56,6 +56,14 @@ with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", 
                             monitor.telemetry(batch)
                         assert monitor.snapshot()["accepted"] == 8
                         assert monitor.snapshot()["retries"] == 1
+                        # Stop only the subscriber. The same publisher must accept
+                        # a late join and continue its existing sequence.
+                        monitor.stop()
+                        assert not monitor.snapshot()["powered"]
+                        monitor.start()
+                        state = wait_for(lambda s: s["accepted"] >= 16)
+                        assert state["batches"][-1]["first"] == 9
+                        assert state["online"] and state["gaps"] == 0
                 finally:
                     publisher.terminate()
             wait_for(lambda s: not s["online"])

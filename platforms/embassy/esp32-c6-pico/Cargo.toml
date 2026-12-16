@@ -24,7 +24,8 @@ vertices-live-zenoh = { path = "../../zenoh" }
 
 [target.'cfg(target_os = "none")'.dependencies]
 embassy-executor = "0.9.1"
-embassy-net = { version = "0.8", features = ["dhcpv4", "medium-ethernet", "tcp"] }
+embassy-futures = "0.1"
+embassy-net = { version = "0.8", features = ["dhcpv4", "medium-ethernet", "tcp", "udp", "dns"] }
 embassy-sync = "0.7.2"
 embassy-time = "0.5"
 esp-alloc = "0.9"

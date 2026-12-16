@@ -179,7 +179,9 @@ Keep the existing POSIX, Embassy and Zephyr benchmark paths.
   `platforms/embassy/esp32-c6-pico/`. Connect a real sensor, provisioned keys,
   a reserved flash partition, a trusted checkpoint and Wi-Fi. Wire the
   `platforms/zenoh` Rust `zenoh-nostd` publisher to the Embassy network stack.
-  Connect the dashboard by board IP and enrollment. Test late join, unplug,
+  Boot without USB, synchronize time via SNTP and keep signing without a viewer.
+  Discover the node on the LAN or specify its IP and verify against local
+  enrollment. Test late join, unplug,
   reconnect and invalid signatures. Verify the journal progresses without a
   dashboard and measure RAM during simultaneous radio and signing. Repeat the failure
   matrix on hardware and measure RAM, flash wear, latency, throughput and energy

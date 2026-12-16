@@ -10,14 +10,17 @@ use vertices_crypto_portable::{PortableMlDsa65Signer, RamMode};
 use vertices_live_zenoh::{Frame, Sample, WIDTH};
 
 pub const ENROLLMENT: &[u8] = include_bytes!("../../../../tests/fixtures/device.cbor");
-/// The native USB host supplies Unix time once per boot.
-pub fn clock(line: &[u8]) -> Option<u64> {
-    let digits = line.strip_prefix(b"TIME ")?;
-    if !digits.iter().all(u8::is_ascii_digit) {
+pub mod sntp;
+
+/// Reply to a versioned LAN probe, echoing only the eight-byte request ID.
+/// The host learns the address from the datagram source, never the payload.
+pub fn discovery_reply(query: &[u8], ready: bool) -> Option<[u8; 17]> {
+    let mut reply: [u8; 17] = query.try_into().ok()?;
+    if !reply.starts_with(b"VTX-C6/1?") {
         return None;
     }
-    let time = core::str::from_utf8(digits).ok()?.parse().ok()?;
-    (1..=253_402_300_799).contains(&time).then_some(time)
+    reply[8] = if ready { b'+' } else { b'~' };
+    Some(reply)
 }
 
 const TEMPERATURES: [&str; 16] = [
@@ -73,18 +76,13 @@ mod tests {
     use vertices_live_zenoh::Message;
 
     #[test]
-    fn clock_checks_boundaries() {
-        assert_eq!(clock(b"TIME 42"), Some(42));
-        for bad in [
-            "TIME ",
-            "TIME 0",
-            "TIME 253402300800",
-            "TIME 42 extra",
-            "VTX1 42",
-            "42",
-        ] {
-            assert_eq!(clock(bad.as_bytes()), None);
-        }
+    fn discovery_matches_version_length_and_nonce() {
+        let query = b"VTX-C6/1?abcdefgh";
+        assert_eq!(discovery_reply(query, true), Some(*b"VTX-C6/1+abcdefgh"));
+        assert_eq!(discovery_reply(query, false), Some(*b"VTX-C6/1~abcdefgh"));
+        assert_eq!(discovery_reply(&query[..16], true), None);
+        assert_eq!(discovery_reply(b"VTX-C6/1+abcdefgh", true), None);
+        assert_eq!(discovery_reply(b"VTX-C6/2?abcdefgh", true), None);
     }
 
     #[test]

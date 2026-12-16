@@ -3,23 +3,30 @@
 
 //! Wi-Fi bring-up follows fouge/zenoh-nostd 4b29a72, examples/embassy/esp.
 //! Only the radio uses an allocator. This demo intentionally has no durable cursor.
-use core::{cell::Cell, fmt::Write};
+use core::{
+    cell::Cell,
+    fmt::Write,
+    sync::atomic::{AtomicBool, Ordering},
+};
 use embassy_executor::Spawner;
-use embassy_net::{Runner, Stack, StackResources};
+use embassy_futures::select::select;
+use embassy_net::{
+    IpAddress, IpEndpoint, Runner, Stack, StackResources,
+    dns::DnsQueryType,
+    udp::{PacketMetadata, UdpSocket},
+};
 use embassy_sync::{
     blocking_mutex::{Mutex, raw::CriticalSectionRawMutex},
     channel::Channel,
 };
-use embassy_time::{Duration, Instant, Ticker, Timer};
+use embassy_time::{Duration, Instant, Ticker, Timer, with_timeout};
 use esp_hal::{
     Blocking,
     clock::CpuClock,
     interrupt::software::SoftwareInterruptControl,
-    peripherals::USB_DEVICE,
     rng::Rng,
     timer::timg::TimerGroup,
     uart::{self, UartTx},
-    usb_serial_jtag::UsbSerialJtag,
 };
 
 use esp_radio::{
@@ -27,7 +34,7 @@ use esp_radio::{
     wifi::{ClientConfig, ModeConfig, WifiController, WifiDevice, WifiEvent, WifiStaState},
 };
 use static_cell::StaticCell;
-use vertices_c6::{clock, sample, seal};
+use vertices_c6::{discovery_reply, sample, seal, sntp};
 use vertices_live_zenoh::{Config, Frame, WIDTH, WifiLink, serve_wifi};
 
 esp_bootloader_esp_idf::esp_app_desc!();
@@ -73,15 +80,15 @@ fn publish(frame: Frame) {
 }
 
 #[embassy_executor::task]
-async fn acquire(epoch: u64, synced: Instant) {
+async fn acquire(epoch_ms: u64, synced: Instant) {
     let mut ticks = Ticker::every(Duration::from_secs(1));
     let mut seq = 1;
     loop {
-        let mut rows = [sample(seq, epoch); WIDTH];
+        let mut rows = [sample(seq, epoch_ms / 1000); WIDTH];
         for row in &mut rows {
             ticks.next().await;
             let now = Instant::now();
-            *row = sample(seq, epoch + (now - synced).as_secs());
+            *row = sample(seq, (epoch_ms + (now - synced).as_millis()) / 1000);
             publish(Frame::encode(now.as_secs() as u32, core::slice::from_ref(row), &[]).unwrap());
             log!("VERTICES-C6 READING #{} {} C", seq, row.payload);
             seq += 1;
@@ -133,38 +140,88 @@ async fn listen(stack: Stack<'static>) {
     let config = CONFIG.init_with(|| Config(WifiLink::new(stack).into()));
     loop {
         stack.wait_config_up().await;
-        if serve_wifi(config, FRAMES.receiver().into()).await.is_err() {
-            log!("VERTICES-C6 SESSION CLOSED");
-        }
+        // Release the single TCP slot immediately if Wi-Fi loses its lease.
+        select(
+            stack.wait_config_down(),
+            serve_wifi(config, FRAMES.receiver().into()),
+        )
+        .await;
+        log!("VERTICES-C6 SESSION CLOSED");
         Timer::after_millis(250).await;
     }
 }
 
-async fn sync_clock(usb: USB_DEVICE<'static>) -> u64 {
-    let (mut rx, _tx) = UsbSerialJtag::new(usb).split();
-    let mut line = [0; 32];
+static READY: AtomicBool = AtomicBool::new(false);
+
+// Discovery never controls the node. Reply only on the local IPv4 subnet.
+#[embassy_executor::task]
+async fn discovery(stack: Stack<'static>) {
+    let mut rx = [0; 64];
+    let mut tx = [0; 64];
+    let mut incoming = [PacketMetadata::EMPTY; 2];
+    let mut outgoing = [PacketMetadata::EMPTY; 1];
+    let mut socket = UdpSocket::new(stack, &mut incoming, &mut rx, &mut outgoing, &mut tx);
+    socket.bind(7448).unwrap();
+    let mut query = [0; 18];
     loop {
-        log!("VERTICES-C6 CLOCK");
-        let start = Instant::now();
-        let mut n = 0;
-        while start.elapsed() < Duration::from_secs(2) {
-            let mut chunk = [0u8; 64];
-            let count = rx.drain_rx_fifo(&mut chunk);
-            for &byte in &chunk[..count] {
-                if byte == b'\n' {
-                    if let Some(epoch) = line.get(..n).and_then(clock) {
-                        return epoch;
-                    }
-                    n = 0;
-                } else if n < line.len() {
-                    line[n] = byte;
-                    n += 1;
-                } else {
-                    n = line.len() + 1;
-                }
-            }
-            Timer::after_millis(2).await;
+        let Ok((n, peer)) = socket.recv_from(&mut query).await else {
+            continue;
+        };
+        let Some(config) = stack.config_v4() else {
+            continue;
+        };
+        let IpAddress::Ipv4(source) = peer.endpoint.addr;
+        if !peer.endpoint.addr.is_unicast() || !config.address.contains_addr(&source) {
+            continue;
         }
+        if let Some(reply) = discovery_reply(&query[..n], READY.load(Ordering::Relaxed)) {
+            let _ = socket.send_to(&reply, peer.endpoint).await;
+            Timer::after_millis(100).await;
+        }
+    }
+}
+
+async fn network_time(stack: Stack<'_>, server: &str) -> Option<u64> {
+    let addresses = stack.dns_query(server, DnsQueryType::A).await.ok()?;
+    let endpoint = IpEndpoint::new(*addresses.first()?, 123);
+    if !endpoint.addr.is_unicast() {
+        return None;
+    }
+    let mut rx = [0; 128];
+    let mut tx = [0; 48];
+    let mut incoming = [PacketMetadata::EMPTY; 2];
+    let mut outgoing = [PacketMetadata::EMPTY; 1];
+    let mut socket = UdpSocket::new(stack, &mut incoming, &mut rx, &mut outgoing, &mut tx);
+    socket.bind(0).ok()?;
+    let mut nonce = [0; 8];
+    Rng::new().read(&mut nonce);
+    socket.send_to(&sntp::request(nonce), endpoint).await.ok()?;
+    let mut packet = [0; 49];
+    loop {
+        let (n, peer) = socket.recv_from(&mut packet).await.ok()?;
+        if peer.endpoint == endpoint {
+            return sntp::reply(&packet[..n], nonce);
+        }
+    }
+}
+
+async fn sync_clock(stack: Stack<'_>) -> u64 {
+    let server = option_env!("C6_NTP_SERVER").unwrap_or("time.cloudflare.com");
+    let mut delay = 16;
+    loop {
+        stack.wait_config_up().await;
+        if let Some(config) = stack.config_v4() {
+            log!("VERTICES-C6 IP {}", config.address.address());
+        }
+        log!("VERTICES-C6 SNTP {}", server);
+        if let Ok(Some(epoch_ms)) =
+            with_timeout(Duration::from_secs(8), network_time(stack, server)).await
+        {
+            return epoch_ms;
+        }
+        log!("VERTICES-C6 SNTP RETRY in {}s", delay);
+        Timer::after_secs(delay).await;
+        delay = (delay * 2).min(300);
     }
 }
 
@@ -187,7 +244,7 @@ async fn main(spawner: Spawner) {
     let radio = RADIO.init(esp_radio::init().expect("radio startup"));
     let (controller, interfaces) =
         esp_radio::wifi::new(radio, p.WIFI, Default::default()).expect("Wi-Fi startup");
-    static RESOURCES: StaticCell<StackResources<4>> = StaticCell::new();
+    static RESOURCES: StaticCell<StackResources<5>> = StaticCell::new();
     let rng = Rng::new();
     let seed = u64::from(rng.random()) | (u64::from(rng.random()) << 32);
     let (stack, runner) = embassy_net::new(
@@ -198,13 +255,15 @@ async fn main(spawner: Spawner) {
     );
     spawner.must_spawn(network(runner));
     spawner.must_spawn(connect(controller, client));
-    let epoch = sync_clock(p.USB_DEVICE).await;
+    spawner.must_spawn(discovery(stack));
+    let epoch_ms = sync_clock(stack).await;
     let synced = Instant::now();
-    log!("VERTICES-C6 CLOCK SYNCED");
+    log!("VERTICES-C6 CLOCK SYNCED {}", epoch_ms / 1000);
     spawner.must_spawn(listen(stack));
-    spawner.must_spawn(acquire(epoch, synced));
+    spawner.must_spawn(acquire(epoch_ms, synced));
+    READY.store(true, Ordering::Relaxed);
     loop {
-        stack.wait_config_up().await;
+        // Only the listener registers for network state changes after sync.
         if let Some(config) = stack.config_v4() {
             log!("VERTICES-C6 IP {}", config.address.address());
         }
