@@ -2,7 +2,7 @@
 
 Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the canonical CBOR batch header. The simulator and verifier support offline selective disclosure with [Ed25519 and ML-DSA-65](docs/hybrid.md) using locally pinned device keys.
 
-The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C callers with the new buffer limits. The existing Base contract still records a 32-byte SHA-256 commitment to the singleton proof. Verify the signature locally using the key recorded in the event.
+The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C callers with the new buffer limits. Provision verification keys independently of the device data.
 
 ## Developer documentation
 
@@ -27,7 +27,7 @@ In the SDK repository settings select **Pages → Build and deployment → GitHu
 The [documentation workflow](.github/workflows/documentation.yml) checks pull
 requests and runs Chrome against the built site. Pushes to `main` and manual
 runs on `main` publish the checked artifact through the `github-pages`
-environment. No Base credentials or transactions are involved.
+environment.
 
 The workflow discovers the Pages URL at build time. For a dedicated host,
 verify the domain, configure `docs.vertices.network` as this project's Pages
@@ -42,27 +42,27 @@ absolute URLs. The organization website stays in its own repository.
 - `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
 - `vertices-crypto-portable` provides an experimental `no_std` ML-DSA-65 signer and hybrid verifier with [selectable RAM usage](docs/embedded.md#select-an-sdk-memory-mode).
 - `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.
-- `VerticesAttestationRegistry`: a Solidity registry for device authorization, contiguous observation sequencing, key rotation, and commitment events.
+- `vertices-crypto-platform` connects Rust and C callers to externally managed Ed25519 keys.
 - `vertices-sim` and `vertices-verify`: a reference device and an independent verification CLI.
 
-This is a reference implementation and development SDK for the Vertices security and safety layer. The simulator uses public test seeds and must never be deployed or funded as a real device.
+The simulator uses public test seeds. Provision unique device keys before deploying hardware. See the [engineering roadmap](vertices-network-12-month-plan.md) for the next field tests.
 
 ## Development environment
 
-This project uses a Nix flake to provide Rust, Solidity, and supporting tools reproducibly. Contract work uses Base's Foundry build (`base-forge`, `base-cast`, `base-anvil`) so Base precompiles behave locally as they do on-chain.
+The Nix flake pins the Rust toolchain, embedded targets and tools used by the demos and documentation.
 
 ```sh
 nix develop
 just check
 ```
 
-The host requires Nix with flakes enabled. The flake pins and installs Base Foundry (`base-forge`, `base-cast`, and `base-anvil`) alongside Rust and Solidity, so no machine-level Foundry installation is required. On macOS, install Nix using your organization’s approved installer, then restart the terminal before running the commands above.
+Install Nix with flakes enabled before running these commands.
 
-`just check` also starts a disposable local Base node, deploys the original single-reading registry to it, and runs the full device lifecycle: registration, state reads, observation commitment, both key rotations, and revocation. This gives CI a real deploy-and-interact check without spending testnet funds.
+`just check` runs the workspace tests, bare-metal checks, recovery tests, signature interoperability tests, CLI checks and host benchmarks. CI also runs the ESP32-C6 host tests and Zenoh integration tests.
 
 ### Find a command
 
-Run `just` for a short menu or `just --list` for the nine entry points. Run
+Run `just` for a short menu or `just --list` for the eight entry points. Run
 `just --list test` or `just --list board c6` to explore a group. Use
 `just --list --list-submodules` for the full command reference.
 
@@ -75,7 +75,6 @@ Run `just` for a short menu or `just --list` for the nine entry points. Run
 | Test a single subsystem | `just test crypto` |
 | Compare signing modes | `just bench posix` |
 | Run board tests on the host | `just board c6 test` |
-| Exercise a local registry | `just contract integration` |
 | Build and serve the guides | `just docs` |
 
 ## Watch a sensor recover
@@ -96,13 +95,13 @@ Keep the firmware private because it embeds local Wi-Fi credentials.
 
 ## Verify one reading from a batch
 
-Run `just demo batch` inside `nix develop`. The simulator signs five readings once with each key and exports only the third reading, its metadata URI and an inclusion proof. The verifier checks the proof against a separately pinned test device. No wallet or RPC connection is required. The demo leaves the three files in the printed directory.
+Run `just demo batch` inside `nix develop`. The simulator signs five readings once with each key and exports only the third reading, its metadata URI and an inclusion proof. The verifier checks the proof against a separately pinned test device. The demo leaves the three files in the printed directory.
 
 See the [offline walkthrough](docs/hybrid.md#offline-selective-disclosure) for multiple disclosures and optional replay protection. Run `just test batch` to exercise both CLIs and the independent Python reconstruction. CI includes this test in `just check`.
 
-## Check a batch commitment on Base locally
+## Archive signed evidence
 
-Run `just test anchor` to send the simulator's calldata to a local Base Forge EVM and compare the emitted event with two independently verified disclosures. The [anchoring diagram and guide](docs/batch-anchor.md) cover the one-way registry cutover, evidence retention and chain reorganizations. This test needs no public deployment, RPC endpoint or wallet.
+Use [the evidence export](docs/publication.md#export-signed-evidence) to save the exact header and signatures shared by all readings in a batch. Keep the canonical leaves, payloads and URI bytes to reconstruct and disclose individual readings later.
 
 ## Evaluate embedded targets
 
@@ -122,7 +121,7 @@ Each run verifies 36 matched pairs and saves a CSV. Use `just bench host` for in
 
 The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The [streaming accumulator](docs/accumulator.md) occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves locally or in an [external archive](docs/publication.md) to generate proofs and authenticate the count alongside the root.
 
-Run the host tests and bare-metal checks independently of Base inside `nix develop`. The shell includes the `thumbv8m.main-none-eabi` target.
+Run the host tests and bare-metal checks inside `nix develop`. The shell includes the `thumbv8m.main-none-eabi` target.
 
 ```sh
 cargo test -p vertices-core -p vertices-spool
@@ -131,11 +130,11 @@ just test crypto
 just test core
 ```
 
-## Run the single-reading registry flow
+## Sign one reading with Ed25519
 
 ```sh
 nix develop
 cargo run -p vertices-sim
 ```
 
-The command prints a signed envelope, its commitment hash, and the values needed for on-chain anchoring. See [the Base Sepolia execution guide](docs/base-sepolia.md) for deployment and independent verification, and [the observation publication and verification flow](docs/observation-flow.md) for the high-level architecture.
+The simulator prints a signed observation and its SHA-256 fingerprint. Follow the [single-reading walkthrough](docs/observation-flow.md) to verify the original payload with an independently pinned public key.

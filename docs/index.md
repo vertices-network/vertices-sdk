@@ -24,7 +24,7 @@ A faulty probe can sign an inaccurate temperature. Calibration, clock accuracy a
 - **Industrial IoT** *Temperature probe → Cloud archive → Quality auditor* A shipment report says the cargo stayed cool. An auditor can check whether a disputed sample matches what the probe signed. Missing samples still need investigation.
 - **Physical AI** *Robot camera → Dataset → Training pipeline* A team can check which enrolled camera signed a frame before adding it to a dataset. The team still needs to assess the labels.
 - **Energy** *Meter → Aggregator → Grid operator* An operator can verify one interval reading without requesting every measurement from the household.
-- **DePIN** *Station → Relay → Network operator* A community weather network can spot a relay submitting the same signed sample twice by tracking the station’s sequence numbers.
+- **Weather networks** *Station → Relay → Network operator* A community weather network can spot a relay submitting the same signed sample twice by tracking the station’s sequence numbers.
 - **Economy of Things** *Charging station → Usage report → Billing service* A billing service can verify the energy reading behind an invoice. The application handles pricing and payment.
 
 ## How verification works

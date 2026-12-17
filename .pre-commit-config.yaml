@@ -17,10 +17,3 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
-
-      - id: forge-fmt
-        name: forge fmt
-        entry: base-forge fmt --check
-        language: system
-        types: [solidity]
-        pass_filenames: false

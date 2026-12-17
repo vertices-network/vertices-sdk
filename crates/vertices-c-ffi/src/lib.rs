@@ -25,15 +25,6 @@ pub const VERTICES_SIGNATURE_LEN: usize = 64;
 pub const VERTICES_CONTENT_HASH_LEN: usize = 32;
 pub const VERTICES_METADATA_URI_MAX_LEN: usize = 96;
 
-// Keep the device adapter tied to the SDK's protocol interfaces while the
-// transport is implemented by platform code.
-#[allow(dead_code)]
-fn protocol_interfaces_are_available<
-    S: vertices_crypto::Ed25519Signer,
-    T: vertices_base::RpcTransport,
->() {
-}
-
 #[repr(C)]
 pub struct VerticesObservationInput {
     pub device_id: [u8; VERTICES_DEVICE_ID_LEN],

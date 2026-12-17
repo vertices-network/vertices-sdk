@@ -12,7 +12,7 @@ rust:
 # Check the allocation-free core on the host and bare-metal Arm.
 core:
     cargo check -p vertices-core --no-default-features
-    cargo check -p vertices-core -p vertices-crypto -p vertices-base --no-default-features --target thumbv8m.main-none-eabi
+    cargo check -p vertices-core -p vertices-crypto --no-default-features --target thumbv8m.main-none-eabi
 
 # Independently verify both signatures with OpenSSL 3.5 or later.
 crypto:
@@ -48,8 +48,3 @@ zenoh:
     cargo test --locked --manifest-path platforms/zenoh/Cargo.toml
     cargo build --locked --manifest-path platforms/zenoh/Cargo.toml --bins --examples
     python3 -B demos/live/test_zenoh.py "${CARGO_TARGET_DIR:-platforms/zenoh/target}/debug"
-
-# Pass Rust-generated calldata through the local Base EVM and check the emitted event.
-anchor:
-    cargo build --locked -p vertices-sim -p vertices-verify
-    python3 -B tests/batch_anchor.py "${CARGO_TARGET_DIR:-target}/debug"

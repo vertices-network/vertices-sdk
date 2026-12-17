@@ -1,6 +1,6 @@
 # Verify your first reading
 
-Run a five-reading batch on your computer. You need Git and Nix with flakes enabled. The first build downloads dependencies. Verification runs locally without a wallet, board or RPC endpoint.
+Run a five-reading batch on your computer. You need Git and Nix with flakes enabled. The first build downloads dependencies. Verification runs locally.
 
 ## Run the demo
 
@@ -13,7 +13,7 @@ nix develop
 just demo batch
 ```
 
-The simulator signs one header with Ed25519 and ML-DSA-65. It discloses **reading 3** at index 2. Look for `anchor: unchecked (offline)`. That is expected because this demo verifies the device evidence without asking a blockchain for a receipt.
+The simulator signs one header with Ed25519 and ML-DSA-65. It discloses **reading 3** at index 2. Look for `verified: Ed25519 + ML-DSA-65` and `sequence=3, index=2, count=5`. The verifier checks the evidence without recording this reading as new.
 
 Run `just` to see the starter commands. Use `just --list` for the main groups,
 `just --list test` for targeted checks or `just --list --list-submodules` for
@@ -63,7 +63,7 @@ The last command must fail. The extra byte changes the payload digest even thoug
 In the SDK development shell, run `just live` and open
 `http://127.0.0.1:8765/` in a browser. The POSIX process produces one
 **simulated** temperature per second. It signs every eight readings with
-public test keys. No board, RPC endpoint or wallet is needed.
+public test keys. No board is needed.
 
 1. Choose **Live batch** to see the provisional SHA-384 root change as new
    readings arrive. Select a row to pause auto-follow and trace its path.

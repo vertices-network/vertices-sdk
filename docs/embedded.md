@@ -376,7 +376,7 @@ Each sample uses the [same test enrollment](../tests/fixtures/device.cbor), a fi
 | 256 | 315 | 446 | 127 | 3,529 | 55,785 | 41,651 | 162.70 | 4,082–4,085 |
 
 - Build covers sample hashing, Merkle accumulation and flush. Sign includes authorization and both signatures. Verify covers trust checks and both signatures. Key generation, random input acquisition, evidence encoding, journal I/O and selective proofs are outside those timers. ML-DSA rejection sampling introduces timing variation.
-- Upload sums the canonical leaves plus one canonical evidence array. This byte budget excludes the original payloads, URI strings, transport framing and any Base transaction. The journal includes record framing, key metadata, sealed evidence and acknowledgement. Retain the leaves locally or in an archive to generate future disclosures.
+- Upload sums the canonical leaves plus one canonical evidence array. This byte budget excludes the original payloads, URI strings and transport framing. The journal includes record framing, key metadata, sealed evidence and acknowledgement. Retain the leaves locally or in an archive to generate future disclosures.
 - The verifier checks a proof at every index. A self-contained proof repeats the signatures. A five-reading proof for index 4 is smaller than one for index 2 because its Merkle path is shorter.
 - At 1 Hz with the default 60-second deadline, start by closing around 60 readings. Larger batches require a faster sample rate or a longer deadline. A 256-reading batch saves another 41 bytes per reading over 64 at the cost of more retention and delay.
 
@@ -392,7 +392,7 @@ The host exercises that adapter with a simulated applet and real portable ML-DSA
 
 Even with SE050-backed Ed25519, MCU software can access the ML-DSA seed, expanded secret key and intermediate buffers. A compromised MCU may also invoke an authorized Ed25519 signing session. Evaluate isolated ML-DSA separately. Require on-chip generation, a demonstrably non-exportable key, signing the full canonical message with the correct context, a usable host API and measured throughput.
 
-Before a production decision, repeat measurements with the intended radio and storage enabled, test restart and rollback recovery, verify secure boot and signed updates, and obtain an independent protocol and implementation review. Hybrid TLS and chain settlement require separate validation. A valid signature authenticates a device statement and cannot establish sensor accuracy.
+Before a production decision, repeat measurements with the intended radio and storage enabled, test restart and rollback recovery, verify secure boot and signed updates, and obtain an independent protocol and implementation review. Evaluate transport security separately. A valid signature authenticates a device statement and cannot establish sensor accuracy.
 
 ## ESP32-C6-Pico measurements
 

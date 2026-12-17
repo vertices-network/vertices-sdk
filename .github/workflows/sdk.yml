@@ -1,0 +1,24 @@
+name: SDK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test SDK and demos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/install-nix-action@v31
+      - name: Run workspace checks and benchmarks
+        run: nix develop --command just check
+      - name: Test ESP32-C6 host integration
+        run: nix develop --command just board c6 test
+      - name: Test Zenoh delivery and reconnect
+        run: nix develop --command just test zenoh

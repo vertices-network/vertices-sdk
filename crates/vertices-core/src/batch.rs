@@ -23,7 +23,7 @@ pub const MAX_PROOF_BYTES: usize =
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum Suite {
-    /// The existing registry supplies the verification key for one reading.
+    /// Verify one reading with an independently enrolled Ed25519 public key.
     RegisteredEd25519 = 0,
     Hybrid = 1,
 }

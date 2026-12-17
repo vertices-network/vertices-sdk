@@ -35,6 +35,6 @@ The pair takes **3,373 bytes**. If the device stores one pair for 256 readings, 
 
 A device signs a reading from a miscalibrated sensor. Will both signatures pass?
 
-They can. Calibration, firmware integrity and clock accuracy need their own evidence. The hybrid design covers observation signatures. Transport security and optional chain settlement have separate requirements.
+They can. Calibration, firmware integrity and clock accuracy need their own evidence. The hybrid design covers observation signatures. Protect access to the data and the transport separately.
 
 Continue to [replay protection](replay.md) to see why a valid proof can still be rejected. For the implementation and provider limits, read [hybrid signing](hybrid.md).

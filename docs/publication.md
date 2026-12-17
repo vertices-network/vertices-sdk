@@ -1,17 +1,17 @@
 # Storage and publication
 
-A temperature probe can sign a batch even if it has no room to archive it. In this design, the device computes the root, independent storage nodes keep the readings, and a publisher can record one commitment per batch on Base.
+A temperature probe can sign a batch even if it has no room to archive it. The device computes the root as readings arrive. An archive keeps the original bytes and can later supply a proof for any one reading.
 
 ```mermaid
 sequenceDiagram
     participant D as Device
-    participant A as Replicas
-    participant P as Publisher
-    participant B as Base
-    D->>A: Stream readings
-    D->>A: Signed evidence at close
-    A->>P: Exact evidence bytes
-    P->>B: Optional commitment
+    participant G as Gateway
+    participant A as Archive
+    participant V as Verifier
+    D->>G: Stream readings
+    G->>A: Store original bytes
+    D->>A: Signed evidence via gateway
+    A->>V: Reading and proof
 ```
 
 ## Follow one batch
@@ -20,20 +20,31 @@ This is a deployment pattern you can build around the SDK. Your application choo
 
 1. **Stream each reading.** Feed the same record to the [accumulator](accumulator.md) and to your transport. Send the original payload, URI bytes and all fields needed to reproduce the leaf. The archive can display incoming readings as pending.
 2. **Confirm storage.** Have the archive acknowledge durable storage under your replication policy. For example, two independent nodes could each confirm the same record before the device discards it. Keep a retry buffer for unacknowledged records.
-3. **Close and sign.** The device signs the header it computed locally. Preserve the exact signed evidence with the archived leaves. A receiver can rebuild the root and check the signatures against its independently enrolled keys.
-4. **Publish if needed.** An authorized publisher can submit the SHA-256 digest of the complete signed evidence, device ID, epoch, first sequence and count to the [Base registry](batch-anchor.md). One transaction can cover up to 256 readings. Only the publisher needs to submit a transaction.
+3. **Close and sign.** The device signs the header it computed locally. Preserve the exact signed evidence with the archived leaves. A receiver can rebuild the root and check both signatures against independently enrolled keys.
+4. **Publish verified readings.** Make the batch available to authorized readers after verification. Bind the acknowledgement to the exact sealed bytes. If delivery fails, retry those bytes. The receiver should [recognize duplicates](replay.md) even after a restart.
+
+## Export signed evidence
+
+Run this example in the development shell with a fresh output directory.
+
+```sh
+cargo run --locked -p vertices-sim -- batch --count 5 --index 2 \
+    --export-evidence --out target/archive-example
+```
+
+Alongside the [three disclosure files](quickstart.md#inspect-the-files), `evidence.cbor` contains the exact signed batch header and both signatures. The proof already includes that evidence. The extra file lets an archive store the shared evidence once per batch. A fresh signature can change these bytes, so keep the original file for retries.
+
+This command exports one disclosure. To generate proofs for other readings later, retain the complete ordered set of canonical leaves along with the signed evidence. Keep the corresponding payload and URI bytes to disclose each reading.
 
 ## Verify one reading later
 
-Suppose an auditor asks for reading 42. Any archive with the original leaves and signed evidence can build a proof. The auditor checks the payload and URI bytes, reconstructs the root and verifies both signatures under the enrolled keys. If publication matters, the auditor also [checks the event](batch-anchor.md#compare-an-event-offline).
-
-The registry checks the submitter and sequence range. A matching event records a commitment to the evidence. It cannot recover a lost measurement or establish that a storage provider will keep serving it. Replicate the data, test retrieval and protect access to private readings.
+Suppose an auditor asks for reading 42. The archive builds an inclusion proof from its retained leaves. The auditor checks the payload and URI bytes, reconstructs the root and verifies both signatures under the enrolled keys. The archive can withhold data, so test retrieval from a second replica before relying on redundancy.
 
 ## Choose a transport
 
-The [Zenoh demo](embedded.md#direct-zenoh-telemetry) illustrates one way to carry readings. Its topic, framing and connection handling belong to the adapter. The SDK core has no Zenoh dependency. The current [ESP32-C6 demo](embedded.md#esp32-c6-pico-live-demo) buffers eight samples and sends a sealed frame together. It has no replicated archive or automatic blockchain publisher.
+The [Zenoh demo](embedded.md#direct-zenoh-telemetry) illustrates one way to carry readings. Its topic, framing and connection handling belong to the adapter. The SDK core has no Zenoh dependency. The current [ESP32-C6 demo](embedded.md#esp32-c6-pico-live-demo) buffers eight samples and sends a sealed frame together. Its viewer demonstrates verification. Durable delivery and replicated storage remain application responsibilities.
 
-For another transport, your application could publish to MQTT, upload over HTTP or hand records to a local journal. Preserve the canonical bytes across adapters. When retrying a delivery, resend the same bytes and let the receiver [recognize duplicates](replay.md).
+For another transport, your application could publish to MQTT, upload over HTTP or hand records to a local journal. Preserve the canonical bytes across adapters.
 
 ## Plan for interruptions
 
@@ -41,5 +52,5 @@ For another transport, your application could publish to MQTT, upload over HTTP 
 | --- | --- |
 | Archive unreachable | Buffer locally, pause collection or explicitly account for lost samples. |
 | Device resets before signing | Recover the batch from a [durable journal](batch.md#power-loss-on-nor-flash) or treat the unsigned readings as pending. The accumulator in RAM disappears on reset. |
-| Publisher offline | Keep the exact signed evidence and retry publication later. Device signatures remain independently verifiable. |
+| Acknowledgement lost | Resend the original signed evidence. Confirm the receiver stores each reading only once. |
 | One replica loses a reading | Retrieve it from another replica and verify the proof before use. |
