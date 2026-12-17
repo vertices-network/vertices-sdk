@@ -11,9 +11,9 @@ or [AI agent guide](docs/agents.md). The [overview](docs/index.md) links to the
 protocol and integration guides.
 
 Inside `nix develop`, run `just docs` and open [localhost:4321](http://127.0.0.1:4321/).
-Run `just docs-build` after edits. The static output in `target/site` includes the
-Rustdoc libraries, browser playground and Markdown exports. `just docs-api`
-builds only Rustdoc. `just docs-check` builds and verifies the site, examples,
+Run `just docs build` after edits. The static output in `target/site` includes the
+Rustdoc libraries, browser playground and Markdown exports.
+`just docs check` builds and verifies the site, examples,
 anchors and interactive protocol vectors. Override `DOCS_URL` to set the
 absolute link prefix for agent exports.
 
@@ -60,45 +60,63 @@ The host requires Nix with flakes enabled. The flake pins and installs Base Foun
 
 `just check` also starts a disposable local Base node, deploys the original single-reading registry to it, and runs the full device lifecycle: registration, state reads, observation commitment, both key rotations, and revocation. This gives CI a real deploy-and-interact check without spending testnet funds.
 
+### Find a command
+
+Run `just` for a short menu or `just --list` for the nine entry points. Run
+`just --list test` or `just --list board c6` to explore a group. Use
+`just --list --list-submodules` for the full command reference.
+
+| Task | Example |
+| --- | --- |
+| Enter the development environment from a host with Just and Nix | `just shell` |
+| Sign a batch and verify one reading | `just demo batch` |
+| Start the local dashboard | `just live` |
+| Run the main checks | `just check` |
+| Test a single subsystem | `just test crypto` |
+| Compare signing modes | `just bench posix` |
+| Run board tests on the host | `just board c6 test` |
+| Exercise a local registry | `just contract integration` |
+| Build and serve the guides | `just docs` |
+
 ## Watch a sensor recover
 
 Run `just live` inside the development shell and open `http://127.0.0.1:8765/`.
 Watch a simulated POSIX node sign readings, select a leaf to trace its Merkle
 path, then cut power or drop the next acknowledgement. See the [walkthrough](docs/quickstart.md#watch-a-power-cut)
-and [platform boundary](platforms/README.md). Run `just recovery-test live-test`
+and [platform boundary](platforms/README.md). Run `just test recovery` and `just test live`
 to exercise simulated NOR failures and actual process restarts.
 
-For a direct connection, run `just live-publisher` and, in a second shell,
-`just live-zenoh 127.0.0.1:7447 tests/fixtures/device.cbor`. Open
+For a direct connection, run `just live publisher` and, in a second shell,
+`just live zenoh 127.0.0.1:7447 tests/fixtures/device.cbor`. Open
 `http://127.0.0.1:8766/` for the [read-only Zenoh view](docs/quickstart.md#connect-to-a-zenoh-publisher).
 This example uses a synthetic host publisher. The [ESP32-C6-Pico guide](docs/embedded.md#esp32-c6-pico-live-demo)
-covers standalone boot, SNTP and UART logs. Flash once with `just c6-flash <port>`,
-then run `just c6-attach` over Wi-Fi whenever you want to view the readings.
+covers standalone boot, SNTP and UART logs. Flash once with `just board c6 flash <port>`,
+then run `just board c6 attach` over Wi-Fi whenever you want to view the readings.
 Keep the firmware private because it embeds local Wi-Fi credentials.
 
 ## Verify one reading from a batch
 
-Run `just batch-demo` inside `nix develop`. The simulator signs five readings once with each key and exports only the third reading, its metadata URI and an inclusion proof. The verifier checks the proof against a separately pinned test device. No wallet or RPC connection is required. The demo leaves the three files in the printed directory.
+Run `just demo batch` inside `nix develop`. The simulator signs five readings once with each key and exports only the third reading, its metadata URI and an inclusion proof. The verifier checks the proof against a separately pinned test device. No wallet or RPC connection is required. The demo leaves the three files in the printed directory.
 
-See the [offline walkthrough](docs/hybrid.md#offline-selective-disclosure) for multiple disclosures and optional replay protection. Run `just batch-test` to exercise both CLIs and the independent Python reconstruction. CI includes this test in `just check`.
+See the [offline walkthrough](docs/hybrid.md#offline-selective-disclosure) for multiple disclosures and optional replay protection. Run `just test batch` to exercise both CLIs and the independent Python reconstruction. CI includes this test in `just check`.
 
 ## Check a batch commitment on Base locally
 
-Run `just anchor-test` to send the simulator's calldata to a local Base Forge EVM and compare the emitted event with two independently verified disclosures. The [anchoring diagram and guide](docs/batch-anchor.md) cover the one-way registry cutover, evidence retention and chain reorganizations. This test needs no public deployment, RPC endpoint or wallet.
+Run `just test anchor` to send the simulator's calldata to a local Base Forge EVM and compare the emitted event with two independently verified disclosures. The [anchoring diagram and guide](docs/batch-anchor.md) cover the one-way registry cutover, evidence retention and chain reorganizations. This test needs no public deployment, RPC endpoint or wallet.
 
 ## Evaluate embedded targets
 
-The portable SDK defaults to reduced RAM. [Build full-only or enable runtime switching](docs/embedded.md#select-an-sdk-memory-mode) when the signing task has enough stack. Run `just portable-test` to test all three builds.
+The portable SDK defaults to reduced RAM. [Build full-only or enable runtime switching](docs/embedded.md#select-an-sdk-memory-mode) when the signing task has enough stack. Run `just test portable` to test all three builds.
 
 Run the [same hybrid benchmark](docs/embedded.md#run-the-benchmarks) on three runtimes.
 
 | Command | Runtime |
 | --- | --- |
-| `just bench-posix` | Linux or macOS |
-| `just bench-embassy` | Embassy Rust executor with the host time driver |
-| `just bench-zephyr` | Zephyr on QEMU RV32 in a Zephyr development environment |
+| `just bench posix` | Linux or macOS |
+| `just bench embassy` | Embassy Rust executor with the host time driver |
+| `just bench zephyr` | Zephyr on QEMU RV32 in a Zephyr development environment |
 
-Each run verifies 36 matched pairs and saves a CSV. Use `just bench-host` for independent verification, journal and disclosure sizes. The [platform guide](docs/embedded.md) covers bare-metal Embassy, Zephyr C integration and historical board measurements.
+Each run verifies 36 matched pairs and saves a CSV. Use `just bench host` for independent verification, journal and disclosure sizes. The [platform guide](docs/embedded.md) covers bare-metal Embassy, Zephyr C integration and historical board measurements.
 
 ## Check the Merkle primitives
 
@@ -109,8 +127,8 @@ Run the host tests and bare-metal checks independently of Base inside `nix devel
 ```sh
 cargo test -p vertices-core -p vertices-spool
 cargo test -p vertices-crypto-host --features software
-just hybrid-interop
-just core-check
+just test crypto
+just test core
 ```
 
 ## Run the single-reading registry flow

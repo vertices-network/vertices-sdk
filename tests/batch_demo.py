@@ -1,4 +1,4 @@
-"""Black-box CLI checks. Run from the repository root with just batch-test."""
+"""Black-box CLI checks. Run from the repository root with just test batch."""
 import sys
 from pathlib import Path
 from subprocess import run

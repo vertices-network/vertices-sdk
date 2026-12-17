@@ -10,10 +10,14 @@ Clone the SDK and enter the development shell. If you already have this revision
 git clone https://github.com/vertices-network/vertices-sdk.git
 cd vertices-sdk
 nix develop
-just batch-demo
+just demo batch
 ```
 
 The simulator signs one header with Ed25519 and ML-DSA-65. It discloses **reading 3** at index 2. Look for `anchor: unchecked (offline)`. That is expected because this demo verifies the device evidence without asking a blockchain for a receipt.
+
+Run `just` to see the starter commands. Use `just --list` for the main groups,
+`just --list test` for targeted checks or `just --list --list-submodules` for
+the full list.
 
 ## Inspect the files
 
@@ -81,16 +85,16 @@ when power is cut. A disconnected viewer cannot report node health.
 This local exercise retains ten signed batches in the viewer. Its POSIX
 checkpoint supports process restart but cannot prevent deliberate rollback.
 Stopping the supervisor with Ctrl-C clears the temporary partition and
-receiver state. Run `just live-test` for the process test and
-`just recovery-test` for [flash fault injection](batch.md#power-loss-on-nor-flash).
+receiver state. Run `just test live` for the process test and
+`just test recovery` for [flash fault injection](batch.md#power-loss-on-nor-flash).
 
 ## Connect to a Zenoh publisher
 
 Use two terminals in the SDK development shell. First start the synthetic
-publisher on loopback with `just live-publisher`. In the second terminal, run
+publisher on loopback with `just live publisher`. In the second terminal, run
 
 ```sh
-just live-zenoh 127.0.0.1:7447 tests/fixtures/device.cbor
+just live zenoh 127.0.0.1:7447 tests/fixtures/device.cbor
 ```
 
 Open `http://127.0.0.1:8766/`. The dashboard's local Rust subscriber connects
@@ -100,10 +104,10 @@ publisher to see the connection go offline. The subscriber retries automatically
 The synthetic publisher starts its sequence at one on each launch. Restart the
 viewer to start a fresh test session if you reset the publisher's sequence.
 
-For the [ESP32-C6-Pico demo](embedded.md#esp32-c6-pico-live-demo), `just c6-live`
+For the [ESP32-C6-Pico demo](embedded.md#esp32-c6-pico-live-demo), `just board c6 live`
 embeds local Wi-Fi credentials, flashes the board and discovers it over Wi-Fi.
 The board sets its clock using SNTP. Once flashed, it can run on external
-power with no viewer attached. Run `just c6-attach` to [join over Wi-Fi](embedded.md#attach-over-wi-fi)
+power with no viewer attached. Run `just board c6 attach` to [join over Wi-Fi](embedded.md#attach-over-wi-fi)
 without USB. The dashboard runs on port 8767.
 For other publishers, use their IPv4 address and independent enrollment file.
 The test fixture uses public keys with **public signing seeds**. Anyone can
@@ -114,4 +118,4 @@ The receiver checks both signatures and every disclosure before displaying
 The cursor and recent digests live in memory. An old valid batch can be replayed
 into a new session. Heartbeats, provisional readings and reported uptime are
 unauthenticated. This read-only viewer never acknowledges delivery or authorizes
-the node to erase a journal entry. Run `just live-zenoh-test` to test the link.
+the node to erase a journal entry. Run `just test zenoh` to test the link.

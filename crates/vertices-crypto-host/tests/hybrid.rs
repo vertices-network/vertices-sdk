@@ -351,7 +351,7 @@ fn replay_returns_the_original_verified_signatures() {
 }
 
 #[test]
-#[ignore = "run just hybrid-interop with OpenSSL 3.5+ in the Nix shell"]
+#[ignore = "run just test crypto with OpenSSL 3.5+ in the Nix shell"]
 fn openssl_checks_both_signatures_on_the_same_header() {
     use std::{fs, process::Command};
 

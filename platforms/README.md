@@ -8,7 +8,7 @@ linker, panic handler or feature selection for other platforms.
 
 - [POSIX](posix/) runs a synthetic 1 Hz temperature node against a file-backed
   NOR partition. The [live demo](../demos/live/) owns the process and receives
-  verified readings. Run `just live` or `just live-test` from the SDK root.
+  verified readings. Run `just live` or `just test live` from the SDK root.
 - [Zenoh](zenoh/) contains the fixed-buffer publisher, Embassy TCP adapter,
   native subscriber and loopback publisher example. Its standalone manifest
   keeps transport dependencies out of the SDK workspace. See the

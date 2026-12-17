@@ -26,7 +26,7 @@ jobs:
       - name: Build guides, Rustdoc, WebAssembly and machine-readable exports
         env:
           DOCS_URL: ${{ steps.pages.outputs.base_url || 'https://example.org/vertices-sdk' }}
-        run: nix develop --command just docs-check
+        run: nix develop --command just docs check
       - name: Test the Pages artifact in Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund --ignore-scripts playwright-core@1.56.1

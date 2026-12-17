@@ -20,7 +20,7 @@ sequenceDiagram
 
 ## Run locally
 
-Inside `nix develop`, run `just contract-test` for the registry lifecycle and `just anchor-test` for the [cross-language test](../tests/batch_anchor.py). The latter executes Rust-generated calldata in Base Forge, checks the actual EVM event for two readings and models competing block hashes with synthetic values. It also demonstrates how an authorized submitter can anchor invalid evidence that the verifier rejects. Neither command broadcasts a transaction.
+Inside `nix develop`, run `just contract test` for the registry lifecycle and `just test anchor` for the [cross-language test](../tests/batch_anchor.py). The latter executes Rust-generated calldata in Base Forge, checks the actual EVM event for two readings and models competing block hashes with synthetic values. It also demonstrates how an authorized submitter can anchor invalid evidence that the verifier rejects. Neither command broadcasts a transaction.
 
 To keep the files, use a fresh directory.
 
