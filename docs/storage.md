@@ -49,7 +49,7 @@ Provision `Cursor::initial(device, first)` once. The 84-byte cursor encoding car
 
 1. [Sign and verify](hybrid.md#sign-and-verify) the frozen header, then pass the encoded evidence to `seal`. The journal checks header binding. Signature verification belongs to the signing layer.
 2. Transmit the exact bytes from `pending_publication()`. Use `reading(index)` to retrieve retained data until the receiver confirms storage.
-3. Pass the SHA-384 digest of those exact bytes to `acknowledge` only after authenticated confirmation. A lost acknowledgement can cause duplicate delivery. The receiver needs [replay protection](replay.md).
+3. Pass the SHA-384 digest of those exact bytes to `acknowledge` only after authenticated confirmation. A lost acknowledgement can cause duplicate delivery. See [signed delivery receipts](publication.md#when-can-the-device-delete-a-batch). The receiver needs [replay protection](replay.md).
 4. After an ambiguous write failure, reopen using the original storage and cursor. Never skip a missing range automatically. The current ingestion policy rejects sequence gaps.
 
 ## Use the C adapter

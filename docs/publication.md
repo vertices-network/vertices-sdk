@@ -36,6 +36,21 @@ Alongside the [three disclosure files](quickstart.md#inspect-the-files), `eviden
 
 This command exports one disclosure. To generate proofs for other readings later, retain the complete ordered set of canonical leaves along with the signed evidence. Keep the corresponding payload and URI bytes to disclose each reading.
 
+## When can the device delete a batch?
+
+Suppose a device sends readings 1–8 and loses the reply. The receiver may have stored all eight. The device keeps its sealed batch and retries the same bytes until it verifies a signed acknowledgement (ACK).
+
+The host library `vertices-receiver` works independently of the transport. Create a private directory once with `Receiver::create` and an independently trusted enrollment. After a restart, use `Receiver::open` to recheck the archived batches. A missing directory is an error.
+
+1. Use `vertices_receiver::encode` to bundle the signed evidence with the ordered leaves, payloads and URI bytes. The local record limit is 16 MiB.
+2. `Receiver::accept` checks both device signatures, the enrollment and the entire sequence. It hashes each payload and URI and rebuilds the Merkle root.
+3. The receiver syncs one immutable file per batch before signing the receipt. An identical retry gets another receipt. A different batch covering committed sequences is a conflict. If reading 9 was expected and 17 arrives, the receiver reports a gap and waits for 9.
+4. The device calls `vertices_crypto::receipt::verify` (feature `software`) with the pinned receiver public key, its original evidence and the 64-byte signature. Only pass the returned digest to [the journal](storage.md#retry-the-same-batch) after verification succeeds.
+
+The receiver uses a separate **classical Ed25519 key** to sign `vertices.network/delivery-ack/v1` followed by the raw SHA-384 digest of the evidence. The device evidence remains hybrid. A receipt says the receiver accepted a batch. It cannot guarantee future availability or replication.
+
+Use one writer and one directory per device epoch on a trusted local filesystem with locking, hard links and directory sync. Restart checks every stored batch. Protect the archive against deletion or rollback separately. A restored older directory cannot detect a missing suffix on its own.
+
 ## Verify one reading later
 
 Suppose an auditor asks for reading 42. The archive builds an inclusion proof from its retained leaves. The auditor checks the payload and URI bytes, reconstructs the root and verifies both signatures under the enrolled keys. The archive can withhold data, so test retrieval from a second replica before relying on redundancy.

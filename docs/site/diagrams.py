@@ -14,6 +14,7 @@ DIAGRAMS = {
     'signatures:how-a-key-becomes-trusted': ('Where trust enters the system', 'Provisioning → trusted keys|Gateway → evidence', 'Check identity and range', 'Verify both signatures'),
     'replay:two-different-decisions': ('Decisions at the receiver', 'Proof + original bytes|Trusted enrollment', 'Verify evidence', 'Audit → report validity|Ingest → check ledger'),
     'replay:what-if-power-fails': ('A retry after a lost acknowledgement', 'Accept reading 3', 'ACK lost', 'Resend proof', 'Proof valid|Already counted'),
+    'publication:when-can-the-device-delete-a-batch': ('One batch, two deliveries', 'Store 1–8', 'ACK lost', 'Retry 1–8', 'Match saved bytes|Sign receipt again', 'Verify ACK → retire'),
     'publication:verify-one-reading-later': ('Independent checks for reading 42', 'Archive → reading + proof|Enrollment → trusted keys', 'Verify inclusion|Verify both signatures', 'Authenticated reading'),
     'accumulator:where-the-readings-go': ('Two parts of one batch', 'Device → root + signed header|Archive → retained leaves', 'Proof for one reading', 'Independent verifier'),
     'index:why-batch-signatures': ('One pair of signatures covers the batch', 'Reading 1|Reading 2|…|Reading 256', 'One Merkle root', 'One batch header', 'Ed25519 · 64 B|ML-DSA-65 · 3,309 B'),

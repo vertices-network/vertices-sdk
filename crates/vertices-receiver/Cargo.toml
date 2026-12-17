@@ -1,0 +1,14 @@
+[package]
+name = "vertices-receiver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Host receiver for verified Vertices batches and durable delivery receipts"
+
+[dependencies]
+vertices-core = { path = "../vertices-core" }
+vertices-crypto = { path = "../vertices-crypto" }
+vertices-crypto-host = { path = "../vertices-crypto-host" }
+
+[dev-dependencies]
+vertices-crypto-host = { path = "../vertices-crypto-host", features = ["software"] }

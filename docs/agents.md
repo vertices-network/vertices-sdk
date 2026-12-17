@@ -38,6 +38,7 @@ Use `just --dry-run` before a command that flashes a board or writes device sett
 | --- | --- |
 | Canonical CBOR, inclusion or recovery | `cargo test -p vertices-core -p vertices-storage` |
 | RAM, custom storage, NOR recovery and the C journal | `just test recovery` |
+| Durable receiver and signed receipts | `cargo test --locked -p vertices-receiver` |
 | Live POSIX node | `just test live` |
 | Hybrid signature interoperability | `just test crypto` |
 | Direct telemetry and the read-only viewer | `just test zenoh` |

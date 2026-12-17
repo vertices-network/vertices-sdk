@@ -41,6 +41,7 @@ absolute URLs. The organization website stays in its own repository.
 
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
 - `vertices-storage` is optional. [Choose RAM, a NOR partition or a custom backend](docs/storage.md). Persistent recovery requires an independent trusted checkpoint. The host file journal retains history.
+- `vertices-receiver` verifies and stores complete batches on a host and issues [signed delivery receipts](docs/publication.md#when-can-the-device-delete-a-batch).
 - `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
 - `vertices-crypto-portable` provides an experimental `no_std` ML-DSA-65 signer and hybrid verifier with [selectable RAM usage](docs/embedded.md#select-an-sdk-memory-mode).
 - `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.
