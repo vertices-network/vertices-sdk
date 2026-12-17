@@ -8,8 +8,8 @@ Inside `nix develop`, run the following commands without a wallet, RPC connectio
 
 ```sh
 cargo test -p vertices-crypto-host --features software
-just hybrid-interop
-just core-check
+just test crypto
+just test core
 ```
 
 The [host integration tests](../crates/vertices-crypto-host/tests/hybrid.rs) sign five readings and verify the third using three sibling hashes. They also cover replay of sealed evidence after a restart. The independent check uses OpenSSL 3.5 or later to verify each signature against the exact header and reject an altered header. The original single-reading commands require suite 0. Both `batch` commands require suite 1.
@@ -37,7 +37,7 @@ flowchart TD
 
 The three highlighted hashes come from the proof. The verifier derives their left or right positions from the index and count. Acceptance requires a matching root, both signatures, a valid enrollment and exact payload and URI hashes. [Base anchoring](batch-anchor.md) adds an optional event check.
 
-Run `just batch-demo` for one proof. To disclose two readings from the same five-reading batch, use a fresh output directory and zero-based indices. The first index goes directly under the output directory. Each additional index gets its own subdirectory.
+Run `just demo batch` for one proof. To disclose two readings from the same five-reading batch, use a fresh output directory and zero-based indices. The first index goes directly under the output directory. Each additional index gets its own subdirectory.
 
 ```sh
 cargo run -p vertices-sim -- batch --count 5 --index 2 --index 4 --out target/demo

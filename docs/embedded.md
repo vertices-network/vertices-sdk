@@ -22,16 +22,16 @@ locates `riscv32-esp-elf-gcc` on PATH or under `$IDF_TOOLS_PATH/tools`
 (default `~/.espressif/tools`). You can also set the target-specific CC and AR
 variables below.
 
-Inside `nix develop`, run `just c6-test` for host checks without credentials.
+Inside `nix develop`, run `just board c6 test` for host checks without credentials.
 For the board build, set `WIFI_SSID` and `WIFI_PASSWORD` in the ignored
 `platforms/embassy/esp32-c6-pico/.env`. Use a passphrase of 8–63 bytes.
 The build reads literal assignments, including quoted values and optional
 `export`. A repository-root `.env` takes precedence over the board file.
-You can also use `just c6-build path/to/settings` or pass the path after the
-port to `just c6-live`. Missing settings fall back to environment variables.
+You can also use `just board c6 build path/to/settings` or pass the path after the
+port to `just board c6 live`. Missing settings fall back to environment variables.
 
 **The firmware contains the Wi-Fi password in plaintext.** Keep the board,
-build cache, ELF and application image private. Run `just c6-build` to build
+build cache, ELF and application image private. Run `just board c6 build` to build
 in `target/c6/riscv32imac-unknown-none-elf/release/`. The board uses an
 isolated Cargo workspace. If set, `CARGO_TARGET_DIR` replaces `target`.
 Rebuild and reflash to change networks.
@@ -41,10 +41,10 @@ the port before running this example. The launcher writes the firmware directly
 without backing up the existing flash contents.
 
 ```sh
-just c6-live /dev/cu.usbmodem14401
+just board c6 live /dev/cu.usbmodem14401
 ```
 
-Use `just c6-flash /dev/cu.usbmodem14401` to flash the node without
+Use `just board c6 flash /dev/cu.usbmodem14401` to flash the node without
 starting a viewer. Once flashed, it can boot from a USB power supply.
 The Pico joins Wi-Fi, obtains an IPv4 address by DHCP and synchronizes its
 clock over SNTP. It starts collecting and signing without a serial connection
@@ -58,7 +58,7 @@ Allow DNS and outbound UDP port 123. For an isolated LAN, set
 address or hostname. For example, replace the example address before flashing.
 
 ```sh
-C6_NTP_SERVER=192.0.2.10 just c6-flash /dev/cu.usbmodem14401
+C6_NTP_SERVER=192.0.2.10 just board c6 flash /dev/cu.usbmodem14401
 ```
 
 The board checks the reply source, request ID, server status and timestamp.
@@ -70,13 +70,13 @@ to the reading but cannot establish clock accuracy.
 
 ### Attach over Wi-Fi
 
-`just c6-live` combines flashing and attachment. For an already flashed node,
+`just board c6 live` combines flashing and attachment. For an already flashed node,
 run either command below on a computer on the same trusted network.
 
 ```sh
-just c6-attach
+just board c6 attach
 # Or specify the board's address if broadcasts are blocked
-just c6-attach 192.0.2.42
+just board c6 attach 192.0.2.42
 ```
 
 Open the dashboard at `http://127.0.0.1:8767/`. The first command sends a local
@@ -96,7 +96,7 @@ reset, since this demo restarts its sequence at one on boot.
 
 | Symptom | What to check |
 | --- | --- |
-| No Pico discovered | Check the Wi-Fi network, client isolation and local UDP 7448. Try `just c6-attach` with the IP from DHCP or the logs. |
+| No Pico discovered | Check the Wi-Fi network, client isolation and local UDP 7448. Try `just board c6 attach` with the IP from DHCP or the logs. |
 | Pico waiting for SNTP | Check DNS and UDP 123, or build with a reachable local time server. |
 | Repeated `CLOCK` requests | Older firmware still needs the USB clock. Flash the updated image once. |
 | Repeated `RETRY` before association | Check the 2.4 GHz network and the settings used to build the image. |
@@ -114,9 +114,9 @@ pin 3. Leave the adapter's TX and power pins disconnected. Substitute your
 adapter port below. This command only listens. Exit with Ctrl+C.
 
 ```sh
-just c6-logs /dev/cu.usbmodem14401
+just board c6 logs /dev/cu.usbmodem14401
 # Or use a separate UART adapter
-just c6-logs /dev/cu.usbserial-XXXX
+just board c6 logs /dev/cu.usbserial-XXXX
 ```
 
 The demo generates a synthetic temperature every second, starts at sequence
@@ -176,10 +176,10 @@ development shell. Zephyr additionally needs a configured Zephyr environment.
 
 | Command | Runtime | What runs |
 | --- | --- | --- |
-| `just bench-posix` | Linux or macOS | Paired trials with the monotonic host clock |
-| `just bench-embassy` | Embassy Rust executor on the host | Paired async trials with the Embassy time driver |
-| `just bench-zephyr` | Zephyr on QEMU RV32 | Paired trials with kernel cycle timing and main thread stack measurements |
-| `just bench-host` | Linux or macOS | Independent verification, scheduling checks, randomized baseline, journal and proof sizes |
+| `just bench posix` | Linux or macOS | Paired trials with the monotonic host clock |
+| `just bench embassy` | Embassy Rust executor on the host | Paired async trials with the Embassy time driver |
+| `just bench zephyr` | Zephyr on QEMU RV32 | Paired trials with kernel cycle timing and main thread stack measurements |
+| `just bench host` | Linux or macOS | Independent verification, scheduling checks, randomized baseline, journal and proof sizes |
 
 Each paired run writes a validated `capture.csv` in
 `${CARGO_TARGET_DIR:-target}/bench-<platform>/`. The console reports medians
@@ -224,7 +224,7 @@ The benchmark's fixed keys and randomizers are public.
 Activate Zephyr with `ZEPHYR_BASE`, the target toolchain, Zephyr's Python
 dependencies, CMake, Ninja, dtc and `qemu-system-riscv32`. Make Cargo, jq and
 the `riscv32imac-unknown-none-elf` Rust target available in that shell.
-`just bench-zephyr` builds [the application](../benchmarks/zephyr/) and runs
+`just bench zephyr` builds [the application](../benchmarks/zephyr/) and runs
 one round on `qemu_riscv32`. The harness stops the emulator after the final
 record. No command in this guide writes to a device.
 
@@ -274,11 +274,11 @@ For energy, export one gated window as chronological
 `time_us,voltage_v,current_ma` rows. The trapezoidal integral includes idle
 power. Record the measurement point, window boundaries and radio state.
 
-For a separate bare-metal check, `just bench-rv32` and
-`just bench-rv32-compare` use a painted stack in QEMU virt. They default to
+For a separate bare-metal check, `just bench rv32` and
+`just bench rv32-compare` use a painted stack in QEMU virt. They default to
 `riscv64-unknown-elf-gcc` and its archiver. Override with
 `CC_riscv32imac_unknown_none_elf` and `AR_riscv32imac_unknown_none_elf`.
-`just bench-m33` cross-compiles the Embassy library and C benchmark archive
+`just bench m33` cross-compiles the Embassy library and C benchmark archive
 with an Arm embedded toolchain. It needs `thumbv8m.main-none-eabi` and
 typically `arm-none-eabi-gcc` and `arm-none-eabi-ar`.
 
@@ -316,7 +316,7 @@ Supply a provisioned secret `[u8; 32]` seed and a callback of type `FnMut(&mut [
 
 Changing modes preserves the key, enrollment and wire format. It only changes how ML-DSA computes intermediate values. The host provider is independent. **Budget the task stack for the largest mode it can run.** Measure the peak on the actual task and leave headroom for the rest of the application.
 
-Run `scripts/mldsa-source.sh` from the SDK checkout once to populate the Cargo cache and locate the locked C sources. The build looks them up offline with Bash, Cargo and jq. For an explicit source path, export `VERTICES_MLDSA_SRC` with that script's output. Use the pinned `aws-lc-sys 0.47.0` source because the adapter calls its internal ML-DSA ABI. The target needs a C compiler and archiver, selected by cc-rs through target-specific `CC` and `AR` variables. CMake passes its compiler and archiver automatically. The firmware links the portable C code without the AWS-LC runtime. Run `just portable-test` in the SDK to check both single-mode builds and switching.
+Run `scripts/mldsa-source.sh` from the SDK checkout once to populate the Cargo cache and locate the locked C sources. The build looks them up offline with Bash, Cargo and jq. For an explicit source path, export `VERTICES_MLDSA_SRC` with that script's output. Use the pinned `aws-lc-sys 0.47.0` source because the adapter calls its internal ML-DSA ABI. The target needs a C compiler and archiver, selected by cc-rs through target-specific `CC` and `AR` variables. CMake passes its compiler and archiver automatically. The firmware links the portable C code without the AWS-LC runtime. Run `just test portable` in the SDK to check both single-mode builds and switching.
 
 ## Sign a batch from C
 

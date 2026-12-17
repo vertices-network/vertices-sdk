@@ -23,7 +23,7 @@ def flash(port):
     if not command:
         raise ValueError("Run inside nix develop for espflash.")
     if not ELF.is_file():
-        raise ValueError("Run just c6-build before flashing.")
+        raise ValueError("Run just board c6 build before flashing.")
     options = ["--skip-update-check", "--non-interactive", "--chip", "esp32c6", "--port", port]
     print("Writing C6 demo firmware…", flush=True)
     subprocess.run([command, "flash", *options, "--flash-size", "4mb", str(ELF)], check=True)
@@ -76,7 +76,7 @@ def discover(timeout=90):
             print(f"[{elapsed}s] {state}…", flush=True)
     if waiting:
         raise ValueError(f"Pico at {waiting} has no time sync. Check DNS and UDP 123, then retry c6-attach.")
-    raise ValueError("No Pico discovered. Check Wi-Fi and UDP 7448 or run just c6-attach <board-ip>.")
+    raise ValueError("No Pico discovered. Check Wi-Fi and UDP 7448 or run just board c6 attach <board-ip>.")
 
 
 def open_port(port):
@@ -117,7 +117,7 @@ def main():
             except KeyboardInterrupt:
                 return
     if not SUBSCRIBER.is_file():
-        raise ValueError("Build the subscriber with just c6-attach first.")
+        raise ValueError("Build the subscriber with just board c6 attach first.")
     target = discover() if args.address == "auto" else endpoint(args.address)
     print(f"Subscribing to the C6 at {target}", flush=True)
     os.execv(sys.executable, [sys.executable, "-B", str(ROOT / "demos/live/serve.py"),

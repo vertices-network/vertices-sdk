@@ -15,5 +15,5 @@ Update those sources in the same change when authorized. Preserve a review-only 
 
 Review related diagrams in docs/site and executable examples. Keep public API comments close to code.
 Register new guides in docs/site/build.py. Edit source Markdown only, never generated pages or agent exports.
-Run relevant tests and `just docs-check` in the Nix shell. Report checks, remaining suggestions and
+Run relevant tests and `just docs check` in the Nix shell. Report checks, remaining suggestions and
 any documentation intentionally unchanged. For internal-only changes briefly explain why no guide changed.

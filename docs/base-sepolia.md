@@ -14,17 +14,17 @@ cargo run -p vertices-sim
 For a contract integration check, run a disposable Base-compatible node and deploy the registry to it:
 
 ```sh
-just contract-integration
+just contract integration
 ```
 
-The command starts `base-anvil` using the Base Sepolia chain ID (`84532`), deploys the registry with an Anvil-funded development account, then exercises every public registry function in a complete device lifecycle: `owner`, `registerDevice`, `getDevice`, `commitObservation`, both rotation functions, and `revokeDevice`. It also confirms a revoked device can no longer commit, then stops the node. It never uses a real wallet or external RPC endpoint. `just contract-smoke` remains an equivalent compatibility alias.
+The command starts `base-anvil` using the Base Sepolia chain ID (`84532`), deploys the registry with an Anvil-funded development account, then exercises every public registry function in a complete device lifecycle: `owner`, `registerDevice`, `getDevice`, `commitObservation`, both rotation functions, and `revokeDevice`. It also confirms a revoked device can no longer commit, then stops the node. It never uses a real wallet or external RPC endpoint.
 
 For transaction hashes and state reads while it runs, use either:
 
 ```sh
-just contract-integration-verbose
+just contract integration --verbose
 # or
-INTEGRATION_VERBOSE=1 just contract-integration
+INTEGRATION_VERBOSE=1 just contract integration
 ```
 
 The simulator verifies the Ed25519 signature before printing:
@@ -46,7 +46,7 @@ export DEPLOYER_PRIVATE_KEY='0x…'
 Deploy the registry with the funded deployment wallet as owner (or set `INITIAL_OWNER` to use a separate owner address):
 
 ```sh
-just deploy-base-sepolia
+just contract deploy base-sepolia
 ```
 
 The script compiles with `base-forge`, broadcasts the constructor bytecode with `base-cast`, prints the deployed address and transaction hash, and can write its deployment JSON when `DEPLOYMENT_OUTPUT_PATH` is set.
@@ -56,7 +56,7 @@ The script compiles with `base-forge`, broadcasts the constructor bytecode with 
 To exercise the same complete lifecycle used by the local integration test on Base Sepolia, deploy a new disposable registry and run:
 
 ```sh
-just contract-integration-base-sepolia
+just contract integration base-sepolia
 ```
 
 This requires the same `BASE_SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY` variables as deployment. It spends test ETH and creates a new contract and test events on Base Sepolia; it does not call or alter an existing registry. Add `INTEGRATION_VERBOSE=1` to log named function arguments, transaction hashes, and state reads.
