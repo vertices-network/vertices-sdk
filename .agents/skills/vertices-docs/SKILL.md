@@ -18,3 +18,6 @@ Review related diagrams in docs/site and executable examples. Keep public API co
 Register new guides in docs/site/build.py. Edit source Markdown only, never generated pages or agent exports.
 Run relevant tests and `just docs check` in the Nix shell. Report checks, remaining suggestions and
 any documentation intentionally unchanged. For internal-only changes briefly explain why no guide changed.
+
+Apply the [commit workflow](../../../AGENTS.md#commit-workflow) at each feature
+boundary so its guides, examples and tests ship with the behavior they describe.
