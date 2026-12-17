@@ -18,6 +18,8 @@ sequenceDiagram
     V->>V: Compare evidence digest, range and log origin
 ```
 
+See [storage and publication](publication.md) for the roles of the device, archive and publisher.
+
 ## Run locally
 
 Inside `nix develop`, run `just contract test` for the registry lifecycle and `just test anchor` for the [cross-language test](../tests/batch_anchor.py). The latter executes Rust-generated calldata in Base Forge, checks the actual EVM event for two readings and models competing block hashes with synthetic values. It also demonstrates how an authorized submitter can anchor invalid evidence that the verifier rejects. Neither command broadcasts a transaction.

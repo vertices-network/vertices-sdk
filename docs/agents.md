@@ -2,6 +2,12 @@
 
 Use the Markdown exports to give a coding agent the SDK guides without navigation, styling or scripts. The index links to each page individually. The full export contains the same guides in reading order.
 
+For conceptual questions, follow [hashes](hashes.md), [Merkle trees](merkle-trees.md), [streaming accumulation](accumulator.md), [post-quantum cryptography](post-quantum.md), [signatures](signatures.md) and [replay protection](replay.md). The last two interactive exercises model policy decisions. Use the reference commands for cryptographic and ingestion tests.
+
+For memory estimates, count 434 bytes for the accumulator alone. Account separately for signing, input and transport buffers, retained data and recovery. In [storage and publication](publication.md), distinguish the proposed replicated archive from the existing Zenoh example. Keep transport dependencies in adapters.
+
+For [secure element and TPM selection](secure-hardware.md), identify the exact part, firmware and host API. Distinguish vendor claims from signing tests on the target board. State which private keys the MCU can access.
+
 ## Choose a source
 
 - [llms.txt](llms.txt) lists the available guides and Markdown URLs.

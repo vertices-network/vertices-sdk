@@ -1,6 +1,7 @@
 """Generate the static site from the same Markdown that GitHub displays."""
 import base64
 import csv
+import hashlib
 import json
 import os
 import re
@@ -18,7 +19,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 
-from diagrams import DIAGRAMS, FLOWS, diagram, sequence
+from diagrams import DIAGRAMS, FLOWS, SEQUENCES, diagram, sequence
 from icons import ICONS
 
 HERE = Path(__file__).resolve().parent
@@ -33,14 +34,32 @@ if urlsplit(URL).scheme not in ('http', 'https') or not urlsplit(URL).netloc:
     raise ValueError('Specify an absolute DOCS_URL')
 GROUPS = [
     ('book', 'Get started', {'index':'Overview', 'quickstart':'Quickstart', 'security':'Security model'}),
+    ('tree', 'Learn the concepts', {
+        'hashes':'Hashes and bytes', 'merkle-trees':'Merkle trees', 'accumulator':'Merkle accumulator',
+        'post-quantum':'Post-quantum cryptography', 'signatures':'Digital signatures', 'replay':'Replay protection',
+    }),
     ('lab', 'Interactive tools', {'merkle':'Merkle explorer','inspector':'Observation inspector','benchmarks':'Benchmark explorer'}),
     ('box', 'Protocol', {'batch':'Wire format & batches', 'hybrid':'Hybrid signing', 'batch-anchor':'Base anchoring', 'observation-flow':'Singleton flow'}),
-    ('code', 'Developers', {'embedded':'Embedded integration','base-sepolia':'Base Sepolia','api':'API reference','agents':'AI agents'}),
+    ('code', 'Developers', {'embedded':'Embedded integration','secure-hardware':'Secure elements & TPMs','publication':'Storage & publication','base-sepolia':'Base Sepolia','api':'API reference','agents':'AI agents'}),
 ]
 PAGES = {k:v for _,_,group in GROUPS for k,v in group.items()}
 TEMPLATE = Template((HERE/'page.html').read_text())
-TOOLS = {'index':'tree','merkle':'tree','inspector':'inspector','benchmarks':'benchmarks'}
-WIDGETS = {'index':'explore-a-merkle-proof','merkle':'reconstruct-the-root','inspector':'inspect-the-signature','benchmarks':'compare-memory-modes'}
+# Map heading anchors to tool IDs. A page shares one optional data source.
+WIDGETS = {
+    'index': ({
+        'can-you-trust-this-temperature-reading': 'gateway',
+        'explore-a-merkle-proof': 'tree',
+    }, 'sdk'),
+    'merkle': ({'reconstruct-the-root': 'tree'}, 'sdk'),
+    'inspector': ({'inspect-the-signature': 'inspector'}, 'sdk'),
+    'benchmarks': ({'compare-memory-modes': 'benchmarks'}, 'trials'),
+    'hashes': ({'compare-two-readings': 'hash-lab'}, 'sdk'),
+    'accumulator': ({'stream-the-readings': 'accumulator'}, 'sdk'),
+    'merkle-trees': ({'walk-the-proof': 'walk'}, 'sdk'),
+    'post-quantum': ({'when-does-batching-pay-off': 'pq-batch'}, None),
+    'signatures': ({'try-the-hybrid-rule': 'signature-rule'}, None),
+    'replay': ({'play-the-receiver': 'receiver'}, None),
+}
 
 def route(key):
     return 'index.html' if key == 'index' else f'{key}/index.html'
@@ -77,7 +96,7 @@ def render(slug, base, source, crates):
         token = tokens[i]
         lang = token.info.strip()
         if lang == 'mermaid':
-            return sequence() if slug == 'batch-anchor' else diagram(FLOWS[slug])
+            return sequence(slug) if slug in SEQUENCES else diagram(FLOWS[slug])
         try:
             code = highlight(token.content, get_lexer_by_name(lang), HtmlFormatter(nowrap=True))
         except ClassNotFound:
@@ -98,25 +117,40 @@ def render(slug, base, source, crates):
             toc.append(f'<a href="#{anchor}">{escape(label)}</a>')
         extra = ''
         key = f'{slug}:{anchor}'
+        if key == 'index:what-can-you-verify':
+            end = next(j for j in range(i, len(tokens)) if tokens[j].type == 'bullet_list_close')
+            items = (j+1 for j in range(i, end) if tokens[j].type == 'list_item_open')
+            for pos, icon in zip(items, ('chip', 'integrity', 'offline', 'history'), strict=True):
+                parts.append((pos, ICONS[icon]))
+        if anchor == 'check-yourself':
+            # Leave both paragraphs in GitHub and agent Markdown. On the site,
+            # let readers reveal the answer with a native keyboard control.
+            question, answer = i+3, i+6
+            assert tokens[question].type == tokens[answer].type == 'paragraph_open'
+            parts.append((answer, '<details class="answer"><summary>Show answer</summary>'))
+            parts.append((answer+3, '</details>'))
         if key in DIAGRAMS:
             extra = diagram(DIAGRAMS[key])
-        if slug != 'index' and anchor == WIDGETS.get(slug):
-            extra = widget(slug)
+        if slug in WIDGETS and anchor in WIDGETS[slug][0]:
+            # Keep each exercise with its instructions, even if the intro changes.
+            pos = i + 3
+            if tokens[pos].type == 'paragraph_open':
+                pos = next(j+1 for j in range(pos, len(tokens)) if tokens[j].type == 'paragraph_close')
+            parts.append((pos, widget(WIDGETS[slug][0][anchor])))
         if key == 'api:rust-libraries':
             extra = crate_list(base, crates)
         if extra:
             parts.append((i+3, extra))
     if slug == 'index':
-        ends = [i+1 for i,t in enumerate(tokens) if t.type == 'paragraph_close']
-        parts += [(ends[0], '<div class="cta"><a href="./quickstart/index.html">Get started <span>→</span></a><a href="./batch/index.html">Explore the protocol</a></div>'),
-                  (ends[1], widget(slug))]
+        intro = next(i+1 for i,t in enumerate(tokens) if t.type == 'paragraph_close')
+        parts.append((intro, '<div class="cta"><a href="./quickstart/index.html">Get started <span>→</span></a><a href="#learn-the-concepts">Learn the concepts</a></div>'))
     for pos,html in sorted(parts, reverse=True):
         token = Token('html_block', '', 0, content=html)
         tokens.insert(pos, token)
     return md.renderer.render(tokens, md.options, {}), ''.join(toc)
 
-def widget(slug):
-    return f'<div class="lab" id="{TOOLS[slug]}"><p>Loading interactive tool…</p></div><noscript>Enable JavaScript for the interactive tool.</noscript>'
+def widget(element_id):
+    return f'<div class="lab" id="{element_id}"></div><noscript>Enable JavaScript for the interactive tool.</noscript>'
 
 def navigation(slug, base):
     nav = ''
@@ -177,28 +211,10 @@ def build():
     assert rows[0][3]=='compare' and rows[-1][:2]==['done','0'] and len(rows)==74
     runs = [[row[1], *map(int,row[2:])] for row in rows[1:-1]]
     (OUT/'assets/trials.js').write_text(f'const stackBytes={int(rows[0][2])}, trials={json.dumps(runs)};')
-    search, exports = [], {}
-    for slug,label in PAGES.items():
-        base = '.' if slug=='index' else '..'
-        source = (DOCS/f'{slug}.md').read_text()
-        title = source.splitlines()[0][2:]
-        description = ' '.join(source.split('\n\n')[1].split())
-        body,toc = render(slug,base,source,crates)
-        nav,group,pager = navigation(slug,base)
-        scripts = ''
-        if slug in TOOLS:
-            datafile = 'trials' if slug=='benchmarks' else 'sdk'
-            scripts = ''.join(f'<script defer src="{base}/assets/{s}.js"></script>' for s in (datafile,'tools'))
-        raw = convert_links(source,URL,True)
-        if slug=='api':
-            raw = raw.replace('## Rust libraries','## Rust libraries\n\n'+'\n'.join(f'- [{k}]({URL}/{v})' for k,v in crates.items()))
-        html = TEMPLATE.substitute(**ICONS,markdown=escape(raw),title=escape(title),description=escape(description),base=base,
-            repo=REPO,group=group,nav=nav,toc=toc,body=body,pager=pager,slug=slug,tools=scripts,mdurl=f'{base}/{slug}.md')
-        path = OUT/route(slug)
-        path.parent.mkdir(exist_ok=True,parents=True)
-        path.write_text(html)
-        exports[label] = f'{URL}/{slug}.md'
-        (OUT/f'{slug}.md').write_text(raw)
+    sources = {slug: (DOCS/f'{slug}.md').read_text() for slug in PAGES}
+    search = []
+    for slug, label in PAGES.items():
+        source = sources[slug]
         for part in re.split(r'\n(?=## )',source):
             heading = part.splitlines()[0].lstrip('# ')
             anchor = re.sub('[^a-z0-9 -]', '', heading.lower()).replace(' ', '-')
@@ -210,6 +226,37 @@ def build():
             name = '::'.join((*path.parent.relative_to(OUT/'api/rust').parts, parts[1]))
             search.append(['Rust API', name, str(path.relative_to(OUT)), parts[0]])
     (OUT/'assets/search.js').write_text('const entries='+json.dumps(search)+';')
+    # A cached pre-accumulator SDK lacks the export used by newer tools.
+    # Hash file contents because local rebuilds often share the same Git revision.
+    versions = {p.stem: hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+                for p in (OUT/'assets').glob('*.js')}
+    exports = {}
+    for slug,label in PAGES.items():
+        base = '.' if slug=='index' else '..'
+        source = sources[slug]
+        title = source.splitlines()[0][2:]
+        description = ' '.join(source.split('\n\n')[1].split())
+        body,toc = render(slug,base,source,crates)
+        nav,group,pager = navigation(slug,base)
+        scripts = ''
+        if slug in WIDGETS:
+            datafile = WIDGETS[slug][1]
+            scripts = ''.join(f'<script defer src="{base}/assets/{s}.js?v={versions[s]}"></script>'
+                              for s in (datafile,'tools') if s)
+            if slug == 'accumulator':
+                samples = subprocess.check_output(['node', HERE/'accumulator.cjs', wasm], text=True)
+                scripts += f'<script type="application/json" id="stream-samples">{samples}</script>'
+        raw = convert_links(source,URL,True)
+        if slug=='api':
+            raw = raw.replace('## Rust libraries','## Rust libraries\n\n'+'\n'.join(f'- [{k}]({URL}/{v})' for k,v in crates.items()))
+        html = TEMPLATE.substitute(**ICONS,site_version=versions['site'],search_version=versions['search'],
+            markdown=escape(raw),title=escape(title),description=escape(description),base=base,
+            repo=REPO,group=group,nav=nav,toc=toc,body=body,pager=pager,slug=slug,tools=scripts,mdurl=f'{base}/{slug}.md')
+        path = OUT/route(slug)
+        path.parent.mkdir(exist_ok=True,parents=True)
+        path.write_text(html)
+        exports[label] = f'{URL}/{slug}.md'
+        (OUT/f'{slug}.md').write_text(raw)
     prefix = f'# Vertices SDK\n\n> Device observations and selective disclosure. Source revision {REV}.\n\n'
     (OUT/'llms.txt').write_text(prefix+'## Guides\n\n'+''.join(f'- [{k}]({v})\n' for k,v in exports.items())+f'\n[All guides]({URL}/llms-full.txt)\n')
     (OUT/'llms-full.txt').write_text(prefix+'\n\n'.join((OUT/f'{slug}.md').read_text() for slug in PAGES))

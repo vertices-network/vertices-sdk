@@ -2,6 +2,8 @@
 
 A verified disclosure binds specific bytes to a device key and an authorized sequence range. Decide separately whether the device, time source and measurement process are trustworthy.
 
+New to the SDK? Start with [trusted keys and signatures](signatures.md) and [try the replay exercise](replay.md#play-the-receiver).
+
 ## Trust boundaries
 
 The verifier obtains enrollment from an authenticated provisioning channel. A gateway can relay proofs and store payloads. Treat the gateway as untrusted. It can withhold data, replay old evidence or observe traffic.

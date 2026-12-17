@@ -17,6 +17,8 @@ proof = [leaf_bytes, index, [sibling_hashes...], evidence]
 
 Embed the exact encodings of the leaf and header as byte strings. Evidence is a nested array. Feed the exact header bytes directly to each signer. There is no separate prefix or prehash. Hash the raw payload and URI bytes without normalization.
 
+The [metadata URI](index.md#what-does-the-metadata-uri-point-to) is optional. For a reading without one, use `b""` in Rust or `uri = NULL` and `uri_len = 0` in the C batch API. The leaf still contains the 48-byte SHA-384 digest of the empty byte string. For CLI verification, pass an empty file to `--metadata-uri-file`.
+
 Device IDs are 16 bytes. Sequences are positive u64 values. Timestamps are positive u64 Unix seconds. Codec ID and version are u16. Key epochs are u32. Hashes are 48 bytes. The header covers a nonempty contiguous range whose last sequence fits in u64. The proof index is zero-based and must satisfy `sequence = first_sequence + index` and `index < count`.
 
 ### Suite policy
@@ -30,7 +32,13 @@ A successful `Proof::decode` checks the encoding, device, sequence, path and roo
 
 ### Tree and storage bounds
 
-Hash leaves with SHA-384 over `0x00 || leaf_bytes` and parents over `0x01 || left || right`. Split each subtree at the greatest power of two strictly below its leaf count. Siblings run bottom-up. For index 2 of five, provide the hash of leaf 3, the root of leaves 0–1, then the hash of leaf 4. Authenticate the count even when two different counts imply identical paths.
+`Batch::push` updates a [streaming accumulator](accumulator.md) that occupies 434 bytes. The device can delegate leaf retention to an [external archive](publication.md). The table gives encoded sizes, separate from the accumulator and temporary working buffers.
+
+Hash leaves with SHA-384 over `0x00 || leaf_bytes` and parents over `0x01 || left || right`. The operator `||` concatenates raw bytes.
+
+The [RFC 9162 splitting rule](https://www.rfc-editor.org/rfc/rfc9162#section-2.1.1) fixes the tree shape. For a group of two or more leaves, put the largest power of two smaller than the group size on the left and the remaining leaves on the right. Five leaves split into 4 and 1, six into 4 and 2, and eight into 4 and 4. Repeat within each group until you reach single leaves.
+
+Siblings run bottom-up. For index 2 of five, provide the hash of leaf 3, the root of leaves 0–1, then the hash of leaf 4. Authenticate the count even when two different counts imply identical paths.
 
 | Object | Maximum bytes |
 |---|---:|

@@ -1,5 +1,9 @@
 """24px line icons."""
 PATHS = {
+    'chip':'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+    'integrity':'M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6',
+    'offline':'M3 5h18v13H3zM8 21h8M12 18v3M8 11l3 3 5-6',
+    'history':'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
     'menu':'M3 5h18M3 12h18M3 19h18',
     'search':'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',
     'copy':'M9 8h11v13H9zM5 16H3V3h12v2',

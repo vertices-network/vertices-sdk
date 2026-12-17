@@ -78,3 +78,39 @@ function track() {
 }
 window.addEventListener('scroll',track,{passive:true});
 track();
+
+// Keep every example in the Markdown and the no-script page. With JavaScript,
+// turn each bold list prefix into a control for the corresponding explanation.
+function guideChoices(id, selector) {
+  const list = $('#' + id + selector);
+  if (!list) return;
+  const items = [...list.children];
+  const labels = items.map(item => item.querySelector('strong'));
+  if (!labels.length || labels.some(label => !label)) return;
+  const controls = document.createElement('div');
+  controls.setAttribute('role','group');
+  controls.setAttribute('aria-labelledby',id);
+  controls.className = list.tagName === 'OL' ? 'stages' : 'scenarios';
+  const buttons = labels.map((label,i) => {
+    const button = document.createElement('button');
+    button.textContent = label.textContent;
+    label.remove();
+    items[i].id = id + '-' + i;
+    button.setAttribute('aria-controls',items[i].id);
+    button.onclick = () => {
+      items.forEach((item,j) => {
+        item.hidden = i !== j;
+        buttons[j].setAttribute('aria-pressed',String(i === j));
+      });
+    };
+    return button;
+  });
+  controls.append(...buttons);
+  list.classList.add('explanations');
+  list.setAttribute('aria-live','polite');
+  list.before(controls);
+  buttons[0].click();
+}
+guideChoices('where-it-helps', ' + ul');
+guideChoices('choose-your-design', ' + ul');
+guideChoices('how-verification-works', ' + p + ol');

@@ -10,6 +10,12 @@ The [ESP32-C6-Pico application](#esp32-c6-pico-live-demo) runs an Embassy
 publisher with synthetic samples.
 The Embassy benchmark runs on a host and does not exercise C6 peripherals.
 
+## Stream or buffer readings
+
+`Batch::push` encodes one leaf at a time and updates a [434-byte Merkle accumulator](accumulator.md). It retains no array of past readings. An application can stream each sample to an [external archive](publication.md) for later proof generation. Budget separately for signing, hash scratch space, pending sends and recovery.
+
+The ESP32-C6 example below keeps eight samples locally to send a complete batch in one frame. That buffer belongs to the example. Zenoh is one transport choice and lives outside the SDK crates.
+
 ## ESP32-C6-Pico live demo
 
 Use the native USB port on a **4 MiB ESP32-C6-Pico** and a trusted 2.4 GHz
@@ -129,6 +135,10 @@ does not exercise the NOR journal, a physical sensor or production provisioning.
 Signing runs synchronously on the executor and can delay network polling.
 Validate Wi-Fi, timing and stack usage on hardware before using these settings
 for continuous acquisition.
+
+The [metadata URI](index.md#what-does-the-metadata-uri-point-to)
+`urn:vertices:demo:esp32-c6:synthetic-temperature` names the synthetic
+temperature stream. There is no file to fetch.
 
 ## Direct Zenoh telemetry
 
@@ -366,11 +376,13 @@ Each sample uses the [same test enrollment](../tests/fixtures/device.cbor), a fi
 | 256 | 315 | 446 | 127 | 3,529 | 55,785 | 41,651 | 162.70 | 4,082–4,085 |
 
 - Build covers sample hashing, Merkle accumulation and flush. Sign includes authorization and both signatures. Verify covers trust checks and both signatures. Key generation, random input acquisition, evidence encoding, journal I/O and selective proofs are outside those timers. ML-DSA rejection sampling introduces timing variation.
-- Upload sums the canonical leaves plus one canonical evidence array. This byte budget excludes the original payloads, URI strings, transport framing and any Base transaction. The journal includes record framing, key metadata, sealed evidence and acknowledgement. Retain the leaves to generate future disclosures.
+- Upload sums the canonical leaves plus one canonical evidence array. This byte budget excludes the original payloads, URI strings, transport framing and any Base transaction. The journal includes record framing, key metadata, sealed evidence and acknowledgement. Retain the leaves locally or in an archive to generate future disclosures.
 - The verifier checks a proof at every index. A self-contained proof repeats the signatures. A five-reading proof for index 4 is smaller than one for index 2 because its Merkle path is shorter.
 - At 1 Hz with the default 60-second deadline, start by closing around 60 readings. Larger batches require a faster sample rate or a longer deadline. A 256-reading batch saves another 41 bytes per reading over 64 at the cost of more retention and delay.
 
 ## Key handling and release gates
+
+Designing a new board? [Compare secure elements and TPMs](secure-hardware.md) and test the signing modes on a sample before selecting a part.
 
 The [benchmark](../benchmarks/) uses the SDK portable provider and the mldsa-native C sources bundled with the locked aws-lc-sys dependency. By default it selects serial SHAKE and reduced-RAM arithmetic, uses tiny-keccak for SHAKE and ed25519-dalek for the software baseline. The host checks both signatures through `HostVerifier`. The two ML-DSA paths share upstream code. Keep the separate OpenSSL interoperability test. This benchmark configuration is unaudited and intended only for public fixtures. Production entropy must be evaluated separately.
 

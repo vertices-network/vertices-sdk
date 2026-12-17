@@ -10,6 +10,7 @@ use vertices_core::{
 use vertices_crypto::{Ed25519Signer, sign_observation, software::SoftwareEd25519Signer};
 
 thread_local! {
+    static STREAM: RefCell<(Accumulator, u32)> = const { RefCell::new((Accumulator::new(), 0)) };
     static INPUT: RefCell<[u8; 1024]> = const { RefCell::new([0; 1024]) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
@@ -43,6 +44,17 @@ const URI: &[u8] = b"ipfs://bafy-vertices-reference-example";
 #[unsafe(no_mangle)]
 pub extern "C" fn hybrid_signature_bytes() -> usize {
     vertices_core::ED25519_SIGNATURE_LEN + vertices_core::batch::PQ_SIGNATURE_BYTES
+}
+
+/// Hash the bytes a receiver got without signing them again.
+#[unsafe(no_mangle)]
+pub extern "C" fn payload_hash(len: usize) -> usize {
+    INPUT.with_borrow(|b| {
+        let Some(payload) = b.get(..len).filter(|p| !p.is_empty()) else {
+            return 0;
+        };
+        write(&[&vertices_core::sha384(payload)])
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -83,26 +95,56 @@ fn root(leaves: &[Vec<u8>]) -> Hash {
     acc.root().unwrap()
 }
 
+fn example_leaf(i: u16, buf: &mut [u8; MAX_LEAF_BYTES]) -> &[u8] {
+    let leaf = Leaf::new(
+        DEVICE,
+        u64::from(i) + 1,
+        1_725_000_000 + u64::from(i),
+        &i.to_be_bytes(),
+        PayloadCodec { id: 0, version: 0 },
+        URI,
+    )
+    .unwrap();
+    let n = leaf.encode(buf).unwrap();
+    &buf[..n]
+}
+
+/// Advance the same tree one leaf at a time. Rewind by replaying the synthetic
+/// input, keeping only the accumulator and a byte tally for the comparison.
+#[unsafe(no_mangle)]
+pub extern "C" fn accumulate(count: u16) -> usize {
+    if count > MAX_LEAVES {
+        return 0;
+    }
+    STREAM.with_borrow_mut(|(tree, total)| {
+        if count < tree.len() {
+            tree.reset();
+            *total = 0;
+        }
+        let mut buf = [0; MAX_LEAF_BYTES];
+        while tree.len() < count {
+            let leaf = example_leaf(tree.len(), &mut buf);
+            tree.push(leaf).unwrap();
+            *total += leaf.len() as u32;
+        }
+        let digest = tree.root().ok();
+        write(&[
+            &tree.len().to_le_bytes(),
+            &(size_of::<Accumulator>() as u32).to_le_bytes(),
+            &total.to_le_bytes(),
+            digest.as_ref().map_or(&[], |hash| hash.as_slice()),
+        ])
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn tree(count: u16, index: u16, tamper: bool) -> usize {
     if count > MAX_LEAVES || index >= count {
         return 0;
     }
+    let mut buf = [0; MAX_LEAF_BYTES];
     let leaves: Vec<_> = (0..count)
-        .map(|i| {
-            let leaf = Leaf::new(
-                DEVICE,
-                u64::from(i) + 1,
-                1_725_000_000 + u64::from(i),
-                &i.to_be_bytes(),
-                PayloadCodec { id: 0, version: 0 },
-                URI,
-            )
-            .unwrap();
-            let mut buf = [0; MAX_LEAF_BYTES];
-            let n = leaf.encode(&mut buf).unwrap();
-            buf[..n].to_vec()
-        })
+        .map(|i| example_leaf(i, &mut buf).to_vec())
         .collect();
     let mut branch = &leaves[..];
     let mut offset = usize::from(index);

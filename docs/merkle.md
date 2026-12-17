@@ -2,6 +2,8 @@
 
 Select a batch size and a reading. The highlighted path connects the disclosed leaf to the root. Green nodes with dashed connectors show the sibling hashes carried by the proof.
 
+For a guided walkthrough, [rebuild a five-reading tree one step at a time](merkle-trees.md#walk-the-proof) or [watch the device accumulate hashes](accumulator.md#stream-the-readings).
+
 ## Reconstruct the root
 
 Try reading 3 of 5, then reading 5. The third reading needs three siblings. The last reading needs only the root of the first four. Large trees group branches outside the path into ranges. Select a range to inspect its first reading.
