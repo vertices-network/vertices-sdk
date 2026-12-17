@@ -646,6 +646,7 @@ dependencies = [
  "vertices-crypto",
  "vertices-crypto-host",
  "vertices-crypto-portable",
+ "vertices-spool",
 ]
 
 [[package]]

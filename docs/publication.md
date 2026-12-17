@@ -48,6 +48,8 @@ For another transport, your application could publish to MQTT, upload over HTTP 
 
 ## Plan for interruptions
 
+Select [device storage and recovery](storage.md) independently of the archive and transport.
+
 | Failure | Design choice |
 | --- | --- |
 | Archive unreachable | Buffer locally, pause collection or explicitly account for lost samples. |

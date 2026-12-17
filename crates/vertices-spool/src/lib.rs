@@ -1,8 +1,10 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
 
-//! Single-device journals with an external trusted checkpoint. Disable default
-//! features for the fixed-buffer NOR journal. The host file format is unchanged.
+//! Optional batch retention, independent of the signing provider and transport.
+//! Disable default features for allocation-free RAM, NOR and custom journals.
+//! Use [`RamJournal`] for a disposable session or [`flash::FlashJournal`] for
+//! crash recovery with an independent trusted checkpoint.
 
 use sha2::{Digest, Sha384};
 use vertices_core::{
@@ -13,6 +15,12 @@ use vertices_core::{
 };
 
 pub mod flash;
+mod journal;
+mod ram;
+pub use journal::{
+    BatchJournal, BatchStorage, CURSOR_BYTES, Cursor, CursorStore, DATA_BYTES, Reading, SLOT_BYTES,
+};
+pub use ram::{RamJournal, RamStorage, VolatileCursor};
 #[cfg(feature = "std")]
 mod host;
 #[cfg(feature = "std")]
@@ -146,12 +154,20 @@ impl State {
         Ok(self.batch.as_mut().ok_or(Error::InvalidState)?.flush()?)
     }
 
-    fn set_evidence(&mut self, bytes: &[u8]) -> Result<(), Error> {
+    fn validate_evidence(batch: &mut Option<Batch>, bytes: &[u8]) -> Result<(), Error> {
         let evidence = Evidence::decode(bytes, Suite::Hybrid)?;
-        let batch = self.batch.as_mut().ok_or(Error::InvalidState)?;
-        if self.sealed_len != 0 || !batch.is_closed() || *evidence.header() != batch.flush()? {
+        let batch = batch.as_mut().ok_or(Error::InvalidState)?;
+        if !batch.is_closed() || *evidence.header() != batch.flush()? {
             return Err(Error::InvalidState);
         }
+        Ok(())
+    }
+
+    fn set_evidence(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        if self.sealed_len != 0 {
+            return Err(Error::InvalidState);
+        }
+        Self::validate_evidence(&mut self.batch, bytes)?;
         self.sealed[..bytes.len()].copy_from_slice(bytes);
         self.sealed_len = bytes.len();
         Ok(())

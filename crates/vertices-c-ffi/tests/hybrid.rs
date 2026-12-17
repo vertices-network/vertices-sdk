@@ -126,3 +126,96 @@ fn invalid_inputs_or_failed_callbacks_never_publish_lengths() {
     inputs[1].payload = ptr::null();
     reject(&s, inputs.as_ptr(), 5, 0, Status::InvalidArgument);
 }
+
+#[cfg(feature = "journal")]
+#[test]
+fn journal_retains_the_exact_verified_batch_until_acknowledgement() {
+    use core::mem::MaybeUninit;
+    use vertices_c_ffi::journal::*;
+    use vertices_core::{
+        batch::{Evidence, MAX_HEADER_BYTES, Suite},
+        sha384,
+    };
+    let identity = signer();
+    let inputs = readings(1);
+    let mut output = output();
+    let mut slots = [0; 256];
+    let cfg = Config {
+        device_id: identity.device_id,
+        first: 10,
+        deadline_secs: 60,
+        capacity: 1,
+        slots: slots.as_mut_ptr(),
+        context: ptr::null_mut(),
+        read: None,
+        write: None,
+        load: None,
+        advance: None,
+    };
+    let mut memory = MaybeUninit::<Handle>::uninit();
+    let log = memory.as_mut_ptr();
+    unsafe {
+        assert_eq!(
+            vertices_batch_sign(&identity, inputs.as_ptr(), 1, 0, &mut output),
+            Status::Ok
+        );
+        let pin = Enrollment::decode(&output.enrollment[..output.enrollment_len]).unwrap();
+        let keys = pin.keys();
+        let mut sample = Sample {
+            keys: Identity {
+                device_id: keys.device_id,
+                epoch: keys.epoch,
+                key_set_id: keys.key_set_id,
+            },
+            sequence: 10,
+            timestamp: inputs[0].timestamp,
+            codec_id: 1,
+            codec_version: 1,
+            payload_len: 11,
+            uri_len: 10,
+            data: [0; 188],
+        };
+        sample.data[..21].copy_from_slice(b"temperatureipfs://uri");
+        assert_eq!(vertices_journal_open(log, &cfg), Status::Ok);
+        let mut full = 0;
+        assert_eq!(
+            vertices_journal_append(log, &sample, 0, &mut full),
+            Status::Ok
+        );
+        assert_eq!(full, 1);
+        let mut header = [0; MAX_HEADER_BYTES];
+        let mut len = 0;
+        assert_eq!(
+            vertices_journal_header(log, 0, ptr::null(), &mut header, &mut len),
+            Status::Ok
+        );
+        assert_eq!(
+            vertices_journal_seal_proof(log, output.proof.as_ptr(), output.proof_len),
+            Status::Ok
+        );
+        let mut out = MaybeUninit::<Info>::uninit();
+        assert_eq!(vertices_journal_info(log, out.as_mut_ptr()), Status::Ok);
+        let info = out.assume_init();
+        let bytes = slice::from_raw_parts(info.pending, info.pending_len);
+        let evidence = Evidence::decode(bytes, Suite::Hybrid).unwrap();
+        assert_eq!(evidence.signing_bytes(), &header[..len]);
+        TrustStore::new(&[pin])
+            .unwrap()
+            .verify_evidence(&evidence, &HostVerifier)
+            .unwrap();
+        let digest = sha384(bytes);
+        assert_eq!(info.digest, digest);
+        assert_eq!(
+            vertices_journal_acknowledge(log, &[0; 48]),
+            Status::InvalidState
+        );
+        assert_eq!(vertices_journal_acknowledge(log, &digest), Status::Ok);
+        let mut after = MaybeUninit::<Info>::uninit();
+        assert_eq!(vertices_journal_info(log, after.as_mut_ptr()), Status::Ok);
+        let after = after.assume_init();
+        assert_eq!(
+            (after.count, after.next_sequence, after.pending_len),
+            (0, 11, 0)
+        );
+    }
+}

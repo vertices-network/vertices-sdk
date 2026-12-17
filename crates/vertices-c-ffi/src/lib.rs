@@ -9,6 +9,9 @@
 #[cfg(any(feature = "hybrid-reduced", feature = "hybrid-full"))]
 pub mod hybrid;
 
+#[cfg(feature = "journal")]
+pub mod journal;
+
 use core::{ptr, slice};
 use vertices_core::{
     Error, MAX_ENVELOPE_BYTES, MAX_SIGNING_BYTES, ObservationBuilder, PayloadCodec,
@@ -48,6 +51,9 @@ pub enum VerticesStatus {
     InvalidObservation = 3,
     SigningFailed = 4,
     VerificationFailed = 5,
+    StorageError = 6,
+    CheckpointMismatch = 7,
+    InvalidState = 8,
 }
 
 fn status(error: Error) -> VerticesStatus {

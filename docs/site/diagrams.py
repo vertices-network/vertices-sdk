@@ -3,6 +3,8 @@ from html import escape
 
 # Label, then consecutive groups of related inputs or outputs.
 DIAGRAMS = {
+    'storage:separate-readings-from-security-state': ('Commit one reading', 'Sample + sequence', 'Write slot', 'Advance cursor', 'Report success'),
+    'storage:retry-the-same-batch': ('After a lost acknowledgement', 'Sealed evidence', 'Resend exact bytes', 'Receiver deduplicates', 'Confirm digest'),
 
     'secure-hardware:where-the-keys-live': ('Example with one hardware key', 'Batch header', 'SE050 · Ed25519|MCU · ML-DSA-65', '64 B signature|3,309 B signature', 'Signed batch'),
     'hashes:what-the-device-records': ('Inputs to a leaf', 'Payload bytes|URI bytes', 'Payload digest|URI digest', 'Digests + device ID + sequence + time + codec', 'Encoded leaf'),

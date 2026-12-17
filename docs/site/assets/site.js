@@ -113,4 +113,5 @@ function guideChoices(id, selector) {
 }
 guideChoices('where-it-helps', ' + ul');
 guideChoices('choose-your-design', ' + ul');
+guideChoices('what-must-survive-a-reset', ' + ul');
 guideChoices('how-verification-works', ' + p + ol');

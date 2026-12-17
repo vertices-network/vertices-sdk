@@ -12,6 +12,8 @@ The Embassy benchmark runs on a host and does not exercise C6 peripherals.
 
 ## Stream or buffer readings
 
+[Choose storage and recovery](storage.md) for your application. Start with the core alone, retain one batch in RAM or supply a persistent backend. All three paths can run without an allocator.
+
 `Batch::push` encodes one leaf at a time and updates a [434-byte Merkle accumulator](accumulator.md). It retains no array of past readings. An application can stream each sample to an [external archive](publication.md) for later proof generation. Budget separately for signing, hash scratch space, pending sends and recovery.
 
 The ESP32-C6 example below keeps eight samples locally to send a complete batch in one frame. That buffer belongs to the example. Zenoh is one transport choice and lives outside the SDK crates.
