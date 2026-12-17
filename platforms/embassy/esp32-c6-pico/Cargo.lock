@@ -2166,6 +2166,7 @@ dependencies = [
  "vertices-crypto-portable",
  "vertices-live-view",
  "vertices-live-zenoh",
+ "vertices-storage",
 ]
 
 [[package]]
@@ -2230,6 +2231,15 @@ dependencies = [
  "zenoh-embassy",
  "zenoh-nostd",
  "zenoh-std",
+]
+
+[[package]]
+name = "vertices-storage"
+version = "0.1.0"
+dependencies = [
+ "embedded-storage",
+ "sha2",
+ "vertices-core",
 ]
 
 [[package]]

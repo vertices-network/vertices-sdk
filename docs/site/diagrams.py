@@ -3,6 +3,7 @@ from html import escape
 
 # Label, then consecutive groups of related inputs or outputs.
 DIAGRAMS = {
+    'embedded:recover-a-batch-over-usb': ('Recover after a lost receipt', 'C6 signs 1–8', 'Archive stores once', 'Reset both endpoints', 'Retry identical bytes', 'Check receipt → 9'),
     'storage:separate-readings-from-security-state': ('Commit one reading', 'Sample + sequence', 'Write slot', 'Advance cursor', 'Report success'),
     'storage:retry-the-same-batch': ('After a lost acknowledgement', 'Sealed evidence', 'Resend exact bytes', 'Receiver deduplicates', 'Confirm digest'),
 

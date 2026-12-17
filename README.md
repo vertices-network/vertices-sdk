@@ -88,6 +88,10 @@ path, then cut power or drop the next acknowledgement. See the [walkthrough](doc
 and [platform boundary](platforms/README.md). Run `just test recovery` and `just test live`
 to exercise simulated NOR failures and actual process restarts.
 
+For a [USB recovery test](docs/embedded.md#recover-a-batch-over-usb), run
+`just board c6 delivery <port>`. This replaces the demo firmware and uses
+host-backed storage. Run `just board c6 test` to simulate it without a board.
+
 For a direct connection, run `just live publisher` and, in a second shell,
 `just live zenoh 127.0.0.1:7447 tests/fixtures/device.cbor`. Open
 `http://127.0.0.1:8766/` for the [read-only Zenoh view](docs/quickstart.md#connect-to-a-zenoh-publisher).

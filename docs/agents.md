@@ -42,6 +42,7 @@ Use `just --dry-run` before a command that flashes a board or writes device sett
 | POSIX node, receiver restart and lost ACK | `just test live` |
 | Hybrid signature interoperability | `just test crypto` |
 | Direct telemetry and the read-only viewer | `just test zenoh` |
+| [USB recovery](embedded.md#recover-a-batch-over-usb) | `just board c6 test` runs the host simulation. `just board c6 delivery <port>` replaces board firmware and uses host-backed storage. |
 | ESP32-C6-Pico demo | `just board c6 test` for host checks. `just board c6 build` embeds private Wi-Fi settings. Flash separately on an authorized board. Use `just board c6 attach [IPv4]` to observe it over Wi-Fi without flashing. |
 | Hybrid proof or CLI behavior | `just test batch` |
 | Portable providers and C adapter | `just test portable` |

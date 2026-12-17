@@ -142,6 +142,25 @@ The [metadata URI](index.md#what-does-the-metadata-uri-point-to)
 `urn:vertices:demo:esp32-c6:synthetic-temperature` names the synthetic
 temperature stream. There is no file to fetch.
 
+## Recover a batch over USB
+
+What happens if the receiver saves readings 1–8 but the device never gets the reply? This separate ESP32-C6 test runs the [journal](storage.md), hybrid signing and [receipt verification](publication.md#when-can-the-device-delete-a-batch) on the board. It needs no Wi-Fi credentials or Zenoh connection.
+
+**Flashing replaces the current demo firmware.** Connect the native USB Serial/JTAG port of a 4 MB ESP32-C6-Pico. In the development shell, substitute your serial port in the command below.
+
+```sh
+just board c6 delivery /dev/cu.usbmodem14401
+```
+
+1. The board creates eight synthetic readings with fixed test timestamps and signs the batch. The host supplies temporary files for the device's `BatchStorage` and `CursorStore` over USB.
+2. An independent receiver stores the complete verified batch in a separate directory. The test drops its receipt, triggers a software reset on the C6 and restarts the receiver.
+3. The board reopens its journal and resends the original bytes. The receiver recognizes the duplicate. The test returns a forged signature first. The board must send the same bytes again.
+4. Only the valid signed receipt retires the batch. Expect **one archived batch** and **next sequence 9**.
+
+The test uses public keys and seeds from the demo. The harness must stay running across the reset. It removes its temporary files on exit. Host-backed storage exercises the recovery logic without a dedicated flash partition. Onboard NOR durability, power loss during a write and protection against cursor rollback require separate hardware tests.
+
+Run `just board c6 test` for the native simulation. CI runs the same firmware logic over pipes and restarts a process to model the board reset. To restore the Wi-Fi demo afterwards, run `just board c6 flash /dev/cu.usbmodem14401` with your configured Wi-Fi settings.
+
 ## Direct Zenoh telemetry
 
 The [Zenoh adapter](../platforms/zenoh/src/lib.rs) uses a standalone Cargo
