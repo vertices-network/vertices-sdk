@@ -6,6 +6,8 @@ Open the generated Rustdoc for the libraries built from this checkout. Start wit
 
 ## C headers
 
+- [Optional journal](../crates/vertices-c-ffi/include/vertices_journal.h) supports [RAM and custom backends](storage.md#use-the-c-adapter) with caller-owned buffers.
+
 - [Hybrid batches](../crates/vertices-c-ffi/include/vertices_batch.h) exposes fixed buffers for collection, signing and selective proofs. See the [C integration guide](embedded.md#sign-a-batch-from-c).
 - [Single observations](../crates/vertices-c-ffi/include/vertices_rust.h) exposes the singleton path.
 - [Platform hooks](../crates/vertices-crypto-platform/include/vertices_crypto_platform.h) connect to platform key operations.

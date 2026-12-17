@@ -4,6 +4,8 @@ Vertices devices commit sensor readings to a SHA-384 Merkle tree and sign the ca
 
 The [batch format](docs/batch.md) replaces the old map encoding. Rebuild C callers with the new buffer limits. Provision verification keys independently of the device data.
 
+The minimal embedded path needs no filesystem, flash partition, RTOS, network stack or heap. Use `vertices-core` alone to accumulate readings. For local retention, `RamJournal::<8>::new(device, first, 60)` starts an eight-slot session. See [storage and recovery](docs/storage.md) for the Rust and C APIs and reset guarantees.
+
 ## Developer documentation
 
 Start with the [quickstart](docs/quickstart.md), [security model](docs/security.md)
@@ -38,7 +40,7 @@ absolute URLs. The organization website stays in its own repository.
 ## What this repository provides
 
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
-- `vertices-spool` provides a [host journal](docs/batch.md#batch-lifecycle-and-host-recovery) and a [bounded NOR journal](docs/batch.md#power-loss-on-nor-flash) for `no_std` devices. Both require a trusted external checkpoint.
+- `vertices-spool` is optional. [Choose RAM, a NOR partition or a custom backend](docs/storage.md). Persistent recovery requires an independent trusted checkpoint. The host file journal retains history.
 - `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
 - `vertices-crypto-portable` provides an experimental `no_std` ML-DSA-65 signer and hybrid verifier with [selectable RAM usage](docs/embedded.md#select-an-sdk-memory-mode).
 - `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.

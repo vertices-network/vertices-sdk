@@ -53,6 +53,8 @@ The core borrows signatures and uses caller-owned output buffers. Discard partia
 
 ## Batch lifecycle and host recovery
 
+Journaling is optional. [Choose a storage profile](storage.md) to compare RAM, NOR, application storage and streaming.
+
 `Batch` accepts a single device, key set and contiguous sequence range. Use `DEFAULT_DEADLINE_SECS` (60 seconds) or an explicit positive interval. Pass monotonic seconds to `push` and call `poll` on timer ticks even when the sensor is idle. The timer starts at the first successful append. Flush immediately at 256 leaves, sequence exhaustion, explicit close, deadline or rotation. Finish the old batch with its original keys before switching. A rejected reading stays with the caller for retry.
 
 `vertices-spool` is a host implementation for one device per journal. It requires a separate trusted `Checkpoint` implementation. Provision `Head::initial(device, first_sequence)` once. The checkpoint must atomically compare and advance the revision and digest on rollback-resistant storage. Never reconstruct a lost checkpoint from the log. The in-memory checkpoint in the tests is unsuitable for production.

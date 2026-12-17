@@ -30,11 +30,16 @@ if(VERTICES_BATCH_RAM)
     # Separate outputs prevent reusing the wrong archive after menuconfig changes.
     set(vertices_ffi_dir "${VERTICES_RUST_TARGET_DIR}/${VERTICES_BATCH_RAM}")
 endif()
+if(VERTICES_JOURNAL)
+    list(APPEND vertices_ffi_features --features journal)
+    set(vertices_ffi_dir "${vertices_ffi_dir}/journal")
+endif()
 set(VERTICES_C_FFI_ARCHIVE
     "${vertices_ffi_dir}/${VERTICES_RUST_TARGET}/release/libvertices_c_ffi.a")
 
 file(GLOB_RECURSE VERTICES_RUST_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/vertices-core/src/*.rs"
+    "${CMAKE_CURRENT_LIST_DIR}/vertices-spool/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto-portable/src/*.rs"
@@ -53,6 +58,7 @@ add_custom_command(
             "${VERTICES_SDK_DIR}/Cargo.toml"
             "${VERTICES_SDK_DIR}/Cargo.lock"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-core/Cargo.toml"
+            "${CMAKE_CURRENT_LIST_DIR}/vertices-spool/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/Cargo.toml"
     VERBATIM

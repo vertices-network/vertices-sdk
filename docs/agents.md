@@ -4,6 +4,8 @@ Use the Markdown exports to give a coding agent the SDK guides without navigatio
 
 For conceptual questions, follow [hashes](hashes.md), [Merkle trees](merkle-trees.md), [streaming accumulation](accumulator.md), [post-quantum cryptography](post-quantum.md), [signatures](signatures.md) and [replay protection](replay.md). The last two interactive exercises model policy decisions. Use the reference commands for cryptographic and ingestion tests.
 
+For [storage choices](storage.md), specify separately where readings and the cursor live. Treat RAM as session-only. Never reinitialize a missing trusted cursor on boot.
+
 For memory estimates, count 434 bytes for the accumulator alone. Account separately for signing, input and transport buffers, retained data and recovery. In [storage and publication](publication.md), distinguish the proposed replicated archive from the existing Zenoh example. Keep transport dependencies in adapters.
 
 For [secure element and TPM selection](secure-hardware.md), identify the exact part, firmware and host API. Distinguish vendor claims from signing tests on the target board. State which private keys the MCU can access.
@@ -35,7 +37,8 @@ Use `just --dry-run` before a command that flashes a board or writes device sett
 | Change | Run locally inside the development shell |
 | --- | --- |
 | Canonical CBOR, inclusion or recovery | `cargo test -p vertices-core -p vertices-spool` |
-| NOR recovery and live POSIX node | `just test recovery` and `just test live` |
+| RAM, custom storage, NOR recovery and the C journal | `just test recovery` |
+| Live POSIX node | `just test live` |
 | Hybrid signature interoperability | `just test crypto` |
 | Direct telemetry and the read-only viewer | `just test zenoh` |
 | ESP32-C6-Pico demo | `just board c6 test` for host checks. `just board c6 build` embeds private Wi-Fi settings. Flash separately on an authorized board. Use `just board c6 attach [IPv4]` to observe it over Wi-Fi without flashing. |

@@ -4,7 +4,7 @@ set working-directory := '..'
 [private]
 api:
     scripts/mldsa-source.sh > /dev/null
-    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --lib --no-deps --features vertices-crypto-host/software,vertices-c-ffi/hybrid-reduced
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --lib --no-deps --features vertices-crypto-host/software,vertices-c-ffi/hybrid-reduced,vertices-c-ffi/journal
 
 # Build a standalone Pages artifact, including the browser SDK and agent exports.
 build: api
@@ -13,7 +13,7 @@ build: api
 
 # Check the public guides, agent links, protocol vectors and browser implementation.
 check: build
-    cargo test --locked --doc --workspace --features vertices-crypto-host/software,vertices-c-ffi/hybrid-reduced
+    cargo test --locked --doc --workspace --features vertices-crypto-host/software,vertices-c-ffi/hybrid-reduced,vertices-c-ffi/journal
     cargo test --locked -p vertices-core
     python3 -B docs/site/check.py
     node --check target/site/assets/site.js

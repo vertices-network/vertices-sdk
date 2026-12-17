@@ -10,7 +10,9 @@ The [ESP32-C6 demo](docs/embedded.md#esp32-c6-pico-live-demo) signs synthetic ba
 
 ## Priorities
 
-### P1 — Keep readings verifiable through power loss
+### P1 — Configurable storage and recovery
+
+The [optional journal](docs/storage.md) supports disposable RAM sessions and application-supplied storage in Rust and C. Keep `vertices-core` independent of storage. For the physical recovery test, select persistent storage and a protected cursor. For streaming products, document the archive acknowledgement policy and the response to a lost pending range.
 
 Keep SDK crates allocation-free on embedded targets. Put platform implementations
 in this repository under `platforms/`, with a separate build for each board.

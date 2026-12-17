@@ -3,7 +3,7 @@ name = "vertices-spool"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Recoverable Vertices batch journals for NOR flash and host files"
+description = "Fixed-buffer Vertices journals for RAM, NOR, custom storage and host files"
 
 [features]
 default = ["std"]

@@ -160,6 +160,15 @@ const { chromium } = require('playwright-core');
     await page.locator('.reset').click();
     assert.equal(await page.locator('.counted').count(),0);
 
+    await page.goto('/storage/');
+    for (const [name, detail] of [['Nothing','RamJournal'],['Sequence only','CheckpointMismatch'],
+      ['Every committed reading','FlashJournal'],['Records stored elsewhere','accumulator']]) {
+      const choice = page.getByRole('button',{name,exact:true});
+      await choice.click();
+      assert.equal(await choice.getAttribute('aria-pressed'),'true');
+      assert((await page.locator('.scenarios + .explanations li:visible').innerText()).includes(detail));
+    }
+
     await page.goto('/secure-hardware/');
     for (const [name, detail] of [['New sensor board','JCOP'],['Existing SE050','MCU'],
       ['Platform with a TPM','QVault'],['Both keys isolated','non-exportable']]) {
@@ -171,7 +180,7 @@ const { chromium } = require('playwright-core');
       assert((await panel.innerText()).includes(detail));
     }
 
-    for (const slug of ['','merkle','hybrid','embedded','secure-hardware','agents','api','hashes','merkle-trees','accumulator','publication','post-quantum','signatures','replay']) {
+    for (const slug of ['','merkle','hybrid','embedded','storage','secure-hardware','agents','api','hashes','merkle-trees','accumulator','publication','post-quantum','signatures','replay']) {
       await page.goto('/'+(slug ? slug+'/' : ''));
       if (!slug || slug === 'merkle') await page.locator('#tree .ok').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),slug);

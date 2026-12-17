@@ -40,7 +40,7 @@ GROUPS = [
     }),
     ('lab', 'Interactive tools', {'merkle':'Merkle explorer','inspector':'Observation inspector','benchmarks':'Benchmark explorer'}),
     ('box', 'Protocol', {'batch':'Wire format & batches', 'hybrid':'Hybrid signing', 'observation-flow':'Singleton flow'}),
-    ('code', 'Developers', {'embedded':'Embedded integration','secure-hardware':'Secure elements & TPMs','publication':'Archives & delivery','api':'API reference','agents':'AI agents'}),
+    ('code', 'Developers', {'embedded':'Embedded integration','storage':'Storage & recovery','secure-hardware':'Secure elements & TPMs','publication':'Archives & delivery','api':'API reference','agents':'AI agents'}),
 ]
 PAGES = {k:v for _,_,group in GROUPS for k,v in group.items()}
 TEMPLATE = Template((HERE/'page.html').read_text())
