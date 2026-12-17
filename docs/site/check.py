@@ -4,7 +4,7 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
-from build import DIAGRAMS, FLOWS, OUT, PAGES, URL, route
+from build import DIAGRAMS, FLOWS, SEQUENCES, OUT, PAGES, URL, WIDGETS, route
 
 
 class Page(HTMLParser):
@@ -29,6 +29,9 @@ class Page(HTMLParser):
 
 
 pages = {OUT/route(k): Page(OUT/route(k)) for k in PAGES}
+for slug, (widgets, _) in WIDGETS.items():
+    for widget in widgets.values():
+        assert widget in pages[OUT/route(slug)].ids, (slug, widget)
 for path, page in pages.items():
     for href in page.links:
         link = urlsplit(href)
@@ -39,7 +42,7 @@ for path, page in pages.items():
         assert dest.is_relative_to(OUT) and dest.is_file(), (path, href)
         if link.fragment:
             assert unquote(link.fragment) in pages[dest].ids, (path, href)
-assert sum(p.figures for p in pages.values()) == len(DIAGRAMS) + len(FLOWS) + 1
+assert sum(p.figures for p in pages.values()) == len(DIAGRAMS) + len(FLOWS) + len(SEQUENCES)
 assert set(p.stem for p in (OUT.parent.parent/'docs').glob('*.md')) == set(PAGES)
 manifest = json.loads((OUT/'sdk.json').read_text())
 for entry in manifest['rustdoc'].values():

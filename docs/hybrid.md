@@ -2,6 +2,8 @@
 
 Suite 1 requires **both** strict Ed25519 and pure ML-DSA-65 with an empty context. Both providers receive the same canonical [batch header](batch.md#wire-format) byte slice. The SDK performs no prehash or message transformation. A valid signature authenticates a device statement. Sensor accuracy, sample freshness, secure boot and on-chain publication require separate evidence.
 
+For an introduction, [compare classical and post-quantum signatures](post-quantum.md) and try [the hybrid signature rule](signatures.md#try-the-hybrid-rule).
+
 ## Run the checks
 
 Inside `nix develop`, run the following commands without a wallet, RPC connection or hardware.

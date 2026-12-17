@@ -2,6 +2,8 @@
 
 Edit the payload to sign a new single-reading observation in your browser. The demo uses the public test seed from `vertices-sim`. Use sample data only.
 
+To see why a single changed bit matters, [compare two SHA-384 digests](hashes.md#compare-two-readings).
+
 ## Inspect the signature
 
 The header view includes each field’s CBOR prefix. Concatenating the rows gives the exact signing input. Change the payload and watch the root update while the device ID and sequence stay fixed.

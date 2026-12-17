@@ -32,7 +32,7 @@ ls target/first-reading
 | --- | --- |
 | `proof.cbor` | One canonical leaf, index, sibling hashes and signed evidence |
 | `payload.bin` | Original sensor bytes |
-| `uri.bin` | Exact metadata URI bytes |
+| `uri.bin` | Exact bytes of the [metadata URI](index.md#what-does-the-metadata-uri-point-to). For reading 3, `ipfs://vertices-demo/reading-3.json` is a placeholder. The simulator writes the URI without publishing a JSON file. |
 
 ## Check the proof
 
@@ -89,6 +89,8 @@ receiver state. Run `just test live` for the process test and
 `just test recovery` for [flash fault injection](batch.md#power-loss-on-nor-flash).
 
 ## Connect to a Zenoh publisher
+
+This optional example uses Zenoh. You can [choose a different transport](publication.md#choose-a-transport) without changing the signed data.
 
 Use two terminals in the SDK development shell. First start the synthetic
 publisher on loopback with `just live publisher`. In the second terminal, run

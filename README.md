@@ -120,7 +120,7 @@ Each run verifies 36 matched pairs and saves a CSV. Use `just bench host` for in
 
 ## Check the Merkle primitives
 
-The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The accumulator occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves to generate proofs and authenticate the count alongside the root.
+The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion for batches of 1–256 raw leaves. The [streaming accumulator](docs/accumulator.md) occupies 434 bytes, excluding hash scratch space. A proof carries at most eight sibling hashes (384 bytes). Keep the original leaves locally or in an [external archive](docs/publication.md) to generate proofs and authenticate the count alongside the root.
 
 Run the host tests and bare-metal checks independently of Base inside `nix develop`. The shell includes the `thumbv8m.main-none-eabi` target.
 
