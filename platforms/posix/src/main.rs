@@ -1,4 +1,5 @@
 //! Public test keys and synthetic temperature data. Run through just live.
+mod receiver;
 mod storage;
 use serde_json::{Value, json};
 use std::{
@@ -12,11 +13,10 @@ use vertices_core::{
     PayloadCodec,
     batch::{Leaf, MAX_EVIDENCE_BYTES},
     enrollment::Enrollment,
-    sha384,
 };
-use vertices_crypto::{hybrid::SigningBuffer, software::SoftwareEd25519Signer};
+use vertices_crypto::{hybrid::SigningBuffer, receipt, software::SoftwareEd25519Signer};
 use vertices_crypto_portable::{PortableMlDsa65Signer, RamMode};
-use vertices_live_view::{Reading as ViewReading, verified_batch};
+use vertices_live_view::Reading as ViewReading;
 use vertices_storage::flash::{FlashJournal, Reading};
 
 const PIN: &[u8] = include_bytes!("../../../tests/fixtures/device.cbor");
@@ -59,20 +59,35 @@ fn deliver(j: &mut Journal, record: &Enrollment<'_>, recovered: bool) {
         .map(|i| j.reading(i).unwrap())
         .collect();
     let bytes = j.pending_publication().unwrap().unwrap();
-    let disclosures: Vec<_> = rows.iter().map(reading).collect();
-    emit(verified_batch(record, bytes, &disclosures, recovered).unwrap());
-    let digest = sha384(bytes);
-    // The local supervisor can kill us here to model a lost acknowledgement.
-    let mut ack = String::new();
-    io::stdin().read_line(&mut ack).unwrap();
-    assert_eq!(ack.trim(), hex::encode(digest));
-    j.acknowledge(digest).unwrap();
+    let upload = json!({"event":"upload","recovered":recovered,"evidence":hex::encode(bytes),
+        "rows":rows.iter().map(|r| {
+            let r=reading(r);
+            json!({"seq":r.leaf.sequence,"time":r.leaf.timestamp,"payload":r.payload,"uri":r.uri})
+        }).collect::<Vec<_>>()});
+    let key = include_bytes!("../../../tests/fixtures/receiver.ed25519");
+    loop {
+        emit(upload.clone());
+        let mut ack = String::new();
+        if io::stdin().read_line(&mut ack).unwrap() == 0 {
+            std::process::exit(1);
+        }
+        let mut signature = [0; 64];
+        if hex::decode_to_slice(ack.trim(), &mut signature).is_ok()
+            && let Ok(digest) = receipt::verify(key, bytes, &signature)
+        {
+            j.acknowledge(digest).unwrap();
+            return;
+        }
+    }
 }
 
 fn main() {
+    let init = std::env::args().any(|arg| arg == "--init");
+    if std::env::args().nth(1).as_deref() == Some("--receive") {
+        return receiver::run(init);
+    }
     let pin = Enrollment::decode(PIN).unwrap();
     let keys = pin.keys();
-    let init = std::env::args().nth(1).as_deref() == Some("--init");
     let partition = Partition::open(init, keys.device_id);
     let mut journal = FlashJournal::open(partition, Checkpoint, keys.device_id, 60).unwrap();
     let start = Instant::now();

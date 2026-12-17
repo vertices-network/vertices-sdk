@@ -21,6 +21,34 @@ FILES = {
 }
 
 
+class Receiver:
+    """Pipe adapter to a separately restartable Rust receiver with its own archive."""
+
+    def __init__(self, binary, folder, init):
+        args = [str(Path(binary).resolve()), "--receive"] + (["--init"] if init else [])
+        self.process = subprocess.Popen(args, cwd=folder, stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, text=True, bufsize=1)
+        try:
+            ready = json.loads(self.process.stdout.readline())
+            if ready["event"] != "ready":
+                raise ValueError("Receiver did not open its archive")
+            self.next = ready["next"]
+        except Exception:
+            self.stop()
+            raise
+
+    def send(self, upload):
+        self.process.stdin.write(json.dumps(upload) + "\n")
+        self.process.stdin.flush()
+        return json.loads(self.process.stdout.readline())
+
+    def stop(self):
+        self.process.kill()
+        self.process.wait()
+        self.process.stdin.close()
+        self.process.stdout.close()
+
+
 class Monitor:
     def __init__(self, binary, folder, zenoh=None):
         self.zenoh = zenoh
@@ -37,7 +65,7 @@ class Monitor:
         self.device = ""
         self.width = self.uptime = self.retries = self.gaps = self.boots = 0
         self.accepted = 0
-        self.last = None
+        self.receiver = None
         self.recent = deque(maxlen=10)
         self.pending = []
         self.message = "Starting node"
@@ -48,6 +76,9 @@ class Monitor:
             if self.node:
                 return
             args = [self.binary] + (self.zenoh or (["--init"] if init else []))
+            if not self.zenoh:
+                self.receiver = Receiver(self.binary, self.folder, init)
+                self.accepted = self.receiver.next - 1
             self.node = subprocess.Popen(args, cwd=self.folder, stdin=subprocess.PIPE,
                                          stdout=subprocess.PIPE, text=True, bufsize=1)
             self.heartbeat = None
@@ -63,6 +94,9 @@ class Monitor:
             self.node.kill()
             self.node.wait()
             self.node = None
+        if self.receiver:
+            self.receiver.stop()
+            self.receiver = None
         self.message = message
         self.drop = False
 
@@ -84,15 +118,21 @@ class Monitor:
                         self.heartbeat = time.monotonic()
                         self.uptime = event["uptime"]
                         self.pending.append(event["row"])
-                    elif event["event"] == "sealed":
-                        if not self.accept(event):
+                    elif event["event"] == "upload":
+                        result = self.receiver.send(event)
+                        if result["event"] == "gap":
                             self.gaps += 1
-                            self._cut("Unexpected sequence range · delivery stopped")
+                            self._cut(f"Expected {result['expected']}, received {result['received']}")
                             return
+                        if result["event"] != "sealed":
+                            self._cut("Receiver rejected this batch · delivery stopped")
+                            return
+                        ack = result.pop("ack")
+                        self.accept(result)
                         if self.drop:
                             self._cut("ACK lost · restore to retry the same evidence")
                             return
-                        node.stdin.write(event["digest"] + "\n")
+                        node.stdin.write(ack + "\n")
                         node.stdin.flush()
         finally:
             with self.lock:
@@ -149,23 +189,16 @@ class Monitor:
         self.uptime = event["uptime"]
 
     def accept(self, event):
-        # The Rust host verifier has already authenticated each disclosure.
-        # This local UI only remembers the current session's delivery cursor.
-        if self.last == event["digest"]:
+        # Mirror the durable decision. The dashboard never signs an ACK.
+        if event["duplicate"]:
             self.retries += 1
             self.message = "Duplicate suppressed · identical signed evidence"
         else:
-            rows = event["rows"]
-            if not rows or event["first"] != self.accepted + 1 or any(
-                    r["seq"] != self.accepted + i for i, r in enumerate(rows, 1)):
-                return False
-            self.accepted += len(rows)
-            self.last = event["digest"]
+            self.accepted = event["rows"][-1]["seq"]
             self.recent.append(event)
             self.message = ("Recovered" if event["recovered"] else "Verified") + (
                 f" · readings {event['first']}–{self.accepted}")
         self.pending.clear()
-        return True
 
     def snapshot(self):
         with self.lock:

@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+vertices-receiver = { path = "../../crates/vertices-receiver" }
 vertices-core = { path = "../../crates/vertices-core" }
 vertices-storage = { path = "../../crates/vertices-storage", default-features = false }
 vertices-crypto = { path = "../../crates/vertices-crypto", features = ["software"] }

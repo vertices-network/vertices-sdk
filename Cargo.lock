@@ -706,6 +706,7 @@ dependencies = [
  "vertices-crypto",
  "vertices-crypto-portable",
  "vertices-live-view",
+ "vertices-receiver",
  "vertices-storage",
 ]
 
