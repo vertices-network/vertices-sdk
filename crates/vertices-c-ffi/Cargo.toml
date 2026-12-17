@@ -14,7 +14,6 @@ hybrid-full = ["vertices-crypto-portable/full-ram"]
 
 [dependencies]
 vertices-crypto-portable = { path = "../vertices-crypto-portable", optional = true, default-features = false }
-vertices-base = { path = "../vertices-base" }
 vertices-core = { path = "../vertices-core" }
 vertices-crypto = { path = "../vertices-crypto" }
 

@@ -20,6 +20,6 @@ The example uses suite 0, device `vertices-device1`, sequence 1, timestamp 17250
 
 ## What changes
 
-The tamper control flips one bit of the final root byte in the verification input. It preserves the original signature, proof and commitment. The SDK then checks the altered header against the original signature. Reset the input to reproduce the CLI vector.
+The tamper control flips one bit of the final root byte in the verification input. It preserves the original signature, proof and proof fingerprint. The SDK then checks the altered header against the original signature. Reset the input to reproduce the CLI vector.
 
-In suite 0 the registered public key must come from the trusted event. The interactive test checks a signature with a known demo key. See [hybrid signing](hybrid.md) for the two-key batch protocol.
+For [suite 0](observation-flow.md), provision the public key and device ID independently. The interactive test checks a signature with a known demo key. See [hybrid signing](hybrid.md) for the two-key batch protocol.

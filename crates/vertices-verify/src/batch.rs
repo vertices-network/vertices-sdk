@@ -1,4 +1,3 @@
-mod anchor;
 mod ingestion;
 
 use std::{collections::BTreeMap, fs, io::Read, path::Path};
@@ -9,7 +8,7 @@ use vertices_core::{
 use vertices_crypto::hybrid::TrustStore;
 use vertices_crypto_host::HostVerifier;
 
-const USAGE: &str = "usage: vertices-verify batch --proof FILE --trust PIN --payload FILE --metadata-uri-file FILE [--ingest STATE] [--anchor-log FILE --registry ADDRESS --submitter ADDRESS --canonical-block HASH]";
+const USAGE: &str = "usage: vertices-verify batch --proof FILE --trust PIN --payload FILE --metadata-uri-file FILE [--ingest STATE]";
 
 fn bounded(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
@@ -27,15 +26,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     while let Some(flag) = args.next() {
         if !matches!(
             flag.as_str(),
-            "--proof"
-                | "--trust"
-                | "--payload"
-                | "--metadata-uri-file"
-                | "--ingest"
-                | "--anchor-log"
-                | "--registry"
-                | "--submitter"
-                | "--canonical-block"
+            "--proof" | "--trust" | "--payload" | "--metadata-uri-file" | "--ingest"
         ) {
             return Err(USAGE.into());
         }
@@ -65,7 +56,6 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         .map_err(|e| format!("hybrid proof: {e:?}"))?;
     let header = verified.evidence().header();
     let state = options.remove("--ingest");
-    let anchor_status = anchor::check(&options, verified.evidence())?;
     let mode = if let Some(path) = state {
         if records[0].status != Status::Active {
             return Err("only active epochs can be ingested".into());
@@ -83,6 +73,5 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         header.count
     );
     println!("ingestion: {mode}");
-    println!("anchor: {anchor_status}");
     Ok(())
 }

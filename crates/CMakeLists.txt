@@ -34,7 +34,6 @@ set(VERTICES_C_FFI_ARCHIVE
     "${vertices_ffi_dir}/${VERTICES_RUST_TARGET}/release/libvertices_c_ffi.a")
 
 file(GLOB_RECURSE VERTICES_RUST_SOURCES
-    "${CMAKE_CURRENT_LIST_DIR}/vertices-base/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-core/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/src/*.rs"
@@ -53,7 +52,6 @@ add_custom_command(
             "${VERTICES_SDK_DIR}/scripts/mldsa-source.sh"
             "${VERTICES_SDK_DIR}/Cargo.toml"
             "${VERTICES_SDK_DIR}/Cargo.lock"
-            "${CMAKE_CURRENT_LIST_DIR}/vertices-base/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-core/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/Cargo.toml"

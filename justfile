@@ -22,9 +22,9 @@ default:
 shell:
     nix develop
 
-# Run the main repository checks, including local contract integration.
+# Run the main repository checks and host benchmarks.
 check: test::rust test::core test::recovery test::live test::crypto test::batch test::portable \
-    (bench "host") (bench "posix") (bench "embassy") contract::test test::anchor contract::integration
+    (bench "host") (bench "posix") (bench "embassy")
 
 # Benchmark host, posix, embassy, zephyr, rv32, rv32-compare or m33.
 [arg('target', pattern='host|posix|embassy|zephyr|rv32|rv32-compare|m33')]
@@ -43,9 +43,6 @@ mod live 'just/live.just'
 
 # Build, flash and monitor devices.
 mod board 'just/board.just'
-
-# Test the registry locally or explicitly target Base Sepolia.
-mod contract 'just/contract.just'
 
 # Serve, build or check the documentation.
 mod docs 'just/docs.just'

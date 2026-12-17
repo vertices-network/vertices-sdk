@@ -22,7 +22,7 @@ Read the Vertices SDK quickstart, security model and hybrid enrollment guide.
 Identify the SDK revision and the target's RAM budget. Show how to verify one
 suite 1 disclosure offline using independently pinned keys. Include a negative
 test for a modified payload. State which inputs must be provisioned separately.
-Keep test identities out of production. Do not send transactions.
+Keep test identities out of production.
 ```
 
 ## Work in a checkout
@@ -30,7 +30,7 @@ Keep test identities out of production. Do not send transactions.
 Check the commit in the manifest against your checkout. Prefer local code and tests when versions differ. Start with [wire format](batch.md), [trust policy](hybrid.md) and [platform limits](embedded.md). Use [Rustdoc](api.md) for precise function signatures and buffer sizes.
 
 Use `just --list --list-submodules` to discover the commands in this checkout.
-Use `just --dry-run` before a command that flashes a board or contacts a testnet.
+Use `just --dry-run` before a command that flashes a board or writes device settings.
 
 | Change | Run locally inside the development shell |
 | --- | --- |
@@ -41,7 +41,6 @@ Use `just --dry-run` before a command that flashes a board or contacts a testnet
 | ESP32-C6-Pico demo | `just board c6 test` for host checks. `just board c6 build` embeds private Wi-Fi settings. Flash separately on an authorized board. Use `just board c6 attach [IPv4]` to observe it over Wi-Fi without flashing. |
 | Hybrid proof or CLI behavior | `just test batch` |
 | Portable providers and C adapter | `just test portable` |
-| Event encoding and matching | `just test anchor` |
 | Documentation, links and browser vectors | `just docs check` |
 
-Keep keys, credentials and real measurements out of prompts and examples. Never infer enrollment from proof bytes. Treat deployment and funding as separate operations requiring authorization.
+Keep keys, credentials and real measurements out of prompts and examples. Never infer enrollment from proof bytes. Obtain authorization before flashing hardware or changing production enrollment.

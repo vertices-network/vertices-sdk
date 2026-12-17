@@ -88,7 +88,7 @@ impl SignedObservation {
         batch::Proof::new(self.leaf, 0, &[], evidence)?.encode(out)
     }
 
-    /// The existing Base event stores a separate 32-byte envelope commitment.
+    /// SHA-256 fingerprint of the complete canonical single-reading proof.
     pub fn content_hash(&self) -> Result<[u8; 32], Error> {
         let mut bytes = [0; MAX_ENVELOPE_BYTES];
         let len = self.encode_cbor(&mut bytes)?;

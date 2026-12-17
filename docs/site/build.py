@@ -39,8 +39,8 @@ GROUPS = [
         'post-quantum':'Post-quantum cryptography', 'signatures':'Digital signatures', 'replay':'Replay protection',
     }),
     ('lab', 'Interactive tools', {'merkle':'Merkle explorer','inspector':'Observation inspector','benchmarks':'Benchmark explorer'}),
-    ('box', 'Protocol', {'batch':'Wire format & batches', 'hybrid':'Hybrid signing', 'batch-anchor':'Base anchoring', 'observation-flow':'Singleton flow'}),
-    ('code', 'Developers', {'embedded':'Embedded integration','secure-hardware':'Secure elements & TPMs','publication':'Storage & publication','base-sepolia':'Base Sepolia','api':'API reference','agents':'AI agents'}),
+    ('box', 'Protocol', {'batch':'Wire format & batches', 'hybrid':'Hybrid signing', 'observation-flow':'Singleton flow'}),
+    ('code', 'Developers', {'embedded':'Embedded integration','secure-hardware':'Secure elements & TPMs','publication':'Archives & delivery','api':'API reference','agents':'AI agents'}),
 ]
 PAGES = {k:v for _,_,group in GROUPS for k,v in group.items()}
 TEMPLATE = Template((HERE/'page.html').read_text())

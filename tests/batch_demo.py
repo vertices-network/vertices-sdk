@@ -20,8 +20,10 @@ def call(*args, reject=None):
     return result.stdout
 
 
-def simulate(out, count, *indices, first=1, reject=None):
+def simulate(out, count, *indices, first=1, export=False, reject=None):
     flags = [arg for index in indices for arg in ("--index", index)]
+    if export:
+        flags.append("--export-evidence")
     call(SIM, "batch", "--count", count, "--first-sequence", first, *flags,
          "--out", out, reject=reject)
     return out
@@ -58,6 +60,7 @@ def check_proof(tmp, folder, pin):
         return encode([encode(leaves[2]), index, path, [encode(header), *signatures]])
 
     assert proof() == raw
+    assert (folder / "evidence.cbor").read_bytes() == encode([encode(header), *signatures])
     altered = tmp / "invalid.cbor"
 
     def reject(data):
@@ -125,10 +128,21 @@ def check_ingestion(tmp, folder):
 
 def check_singleton(tmp, folder):
     values = dict(line.split(": ", 1) for line in call(SIM).splitlines() if ": " in line)
-    args = ["--public-key", values["ed25519_public_key"], "--metadata-uri", values["metadata_uri"]]
-    for key in ("device_id", "content_hash", "sequence", "timestamp", "signature"):
-        args.extend(["--event-" + key.replace("_", "-"), values[key]])
-    call(VERIFY, *args, "--canonical-cbor", values["canonical_cbor"])
+    payload = tmp / "temperature.bin"
+    payload.write_bytes(b"temperature-celsius=21.5")
+    args = ["--public-key", values["ed25519_public_key"], "--metadata-uri", values["metadata_uri"],
+            "--device-id", values["device_id"], "--payload", payload]
+    proof = ["--canonical-cbor", values["canonical_cbor"]]
+    report = call(VERIFY, *args, *proof)
+    assert f"content_hash={values['content_hash']}" in report
+    for option, altered, error in (("--device-id", "00" * 16, "device ID"),
+                                   ("--metadata-uri", "changed", "metadata URI"),
+                                   ("--public-key", "00" * 32, "Ed25519")):
+        wrong = args.copy()
+        wrong[wrong.index(option) + 1] = altered
+        call(VERIFY, *wrong, *proof, reject=error)
+    payload.write_bytes(b"temperature-celsius=21.6")
+    call(VERIFY, *args, *proof, reject="payload does not match")
     call(VERIFY, *args, "--canonical-cbor", (folder / "proof.cbor").read_bytes().hex(),
          reject="invalid canonical envelope")
     singleton = tmp / "singleton.cbor"
@@ -139,11 +153,11 @@ def check_singleton(tmp, folder):
 def main(tmp):
     pin = enrollment()
     assert encode(pin) == PIN.read_bytes()
-    folder = simulate(tmp / "demo", 5, 2, 4, 0)
+    folder = simulate(tmp / "demo", 5, 2, 4, 0, export=True)
     assert {p.name for p in folder.iterdir()} == {
-        "proof.cbor", "payload.bin", "uri.bin", "index-4", "index-0"}
+        "proof.cbor", "payload.bin", "uri.bin", "evidence.cbor", "index-4", "index-0"}
     report = verify(folder)
-    assert "sequence=3, index=2, count=5" in report and "anchor: unchecked" in report
+    assert "sequence=3, index=2, count=5" in report and "historical" in report
     check_proof(tmp, folder, pin)
     check_policy(tmp, folder, pin)
     check_ingestion(tmp, folder)

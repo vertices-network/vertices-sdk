@@ -16,7 +16,7 @@ The verifier obtains enrollment from an authenticated provisioning channel. A ga
 | Was this leaf included? | Rebuild the signed root using the index, count and ordered sibling hashes. |
 | Which device authorized it? | Match the pin, key set, epoch and whole range. Check both suite 1 signatures. |
 | Have I processed this reading? | Use a protected [ingestion ledger](hybrid.md#historical-checks-and-ingestion). |
-| Did a publisher anchor the batch? | Validate the [event and canonical chain](batch-anchor.md#compare-an-event-offline) under your settlement policy. |
+| Can I retrieve a reading later? | Test [archive recovery](publication.md#plan-for-interruptions) and verify the retrieved bytes against the original evidence. |
 | Is the sample recent and accurate? | Obtain independent clock, calibration and hardware evidence. |
 
 ## Rotate or revoke

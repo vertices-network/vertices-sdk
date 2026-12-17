@@ -1,77 +1,44 @@
-# Observation publication and verification flow
+# Verify a single signed reading
 
-This diagram covers the original single-reading registry. For hybrid batches, see [selective disclosure](hybrid.md#offline-selective-disclosure) and the [batch anchoring flow](batch-anchor.md). A gateway can store and transport the bytes. The device signs the evidence identifying the payload and metadata reference.
+Suite 0 lets a device sign one reading with Ed25519. The receiver needs the original payload, the exact metadata URI bytes and the signed proof. Separately, it needs a trusted association between the device ID and its public key. For post-quantum signatures, use [hybrid batches](hybrid.md) even when the batch contains one reading.
 
 ```mermaid
 flowchart TD
-    subgraph D[Physical device]
-        S[Sensor reading]
-        P[Deterministically encoded payload]
-        H[SHA-384 payload hash]
-        O[Canonical leaf and Merkle header]
-        ES[Ed25519 signature]
-        S --> P --> H
-        H --> O --> ES
-    end
-
-    subgraph ST[Off-chain storage]
-        B[(Payload blob)]
-        M[Observation metadata manifest]
-        U[Content URI<br/>IPFS, HTTPS, or equivalent]
-        B --> M --> U
-    end
-
-    subgraph A["On-Chain (Base)"]
-        R[Vertices Attestation Registry]
-        C[Observation commitment event]
-        R --> C
-    end
-
-    subgraph V[Independent verifier]
-        K[Registered Ed25519 public key]
-        F[Fetch manifest and payload]
-        X[Recompute hashes and verify signature]
-        Q[Verified observation]
-        K --> X
-        F --> X --> Q
-    end
-
-    P -->|upload directly or through a gateway| B
-    U -->|metadata URI and URI hash| O
-    ES -->|content hash, URI, sequence,<br/>timestamp, Ed25519 signature| C
-    C -->|public commitment and<br/>authorized EVM sender| X
-    R -->|device registration and key history| K
-    U --> F
-
-    style D fill:#E8F3FF,stroke:#5B9BD5,stroke-width:1px
-    style ST fill:#F3E8FF,stroke:#A77BC5,stroke-width:1px
-    style A fill:#FFF1D6,stroke:#D89A37,stroke-width:1px
-    style V fill:#E5F6EA,stroke:#62A873,stroke-width:1px
+    A[Payload and URI] --> B[Canonical leaf]
+    B --> C[Single-leaf root]
+    C --> D[Signed header]
+    D --> E[Proof]
+    A --> F[Verifier]
+    E --> F
+    G[Enrolled ID and key] --> F
+    F --> H[Verified reading]
 ```
 
-## What the device commits to
+## Run the reference example
 
-The device builds a [single-reading Merkle proof](batch.md) and signs its canonical header bytes with its Ed25519 observation key. The envelope commits to the device ID, sequence, timestamp, payload hash, payload-codec identifier, and metadata-URI hash.
+Inside the development shell, run the simulator and save its output. It signs the UTF-8 bytes of a fixed temperature reading. The last byte is the digit 5, so use `printf` to avoid adding a newline.
 
-The payload and metadata manifest remain off-chain. IPFS is a natural option because the content reference can be content-addressed, but an authenticated HTTPS endpoint or another storage system can be used when data needs access control or encryption.
+```sh
+sample_dir=$(mktemp -d)
+cargo run --quiet --locked -p vertices-sim > "$sample_dir/reading.txt"
+printf '%s' 'temperature-celsius=21.5' > "$sample_dir/payload.bin"
+```
 
-## Publishing sequence
+The example below pins the known test identity independently of the simulator's output. Replace both values with your provisioned identity for a real device.
 
-1. Encode the payload according to its declared deterministic codec and calculate its SHA-384 hash.
-2. Upload the payload, directly or through a gateway, and create a metadata manifest that references it.
-3. Obtain the manifest URI, hash the URI bytes with SHA-384 and encode the leaf. Sign the singleton header, then compute the SHA-256 commitment over the complete CBOR proof.
-4. The registered EVM account submits the content hash, metadata URI, sequence, timestamp, and Ed25519 signature to the Base registry.
+```sh
+cargo run --quiet --locked -p vertices-verify -- \
+    --device-id 76657274696365732d64657669636531 \
+    --public-key 2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12 \
+    --canonical-cbor "$(awk '/^canonical_cbor/ {print $2}' "$sample_dir/reading.txt")" \
+    --payload "$sample_dir/payload.bin" \
+    --metadata-uri 'ipfs://bafy-vertices-reference-example'
+```
 
-The publisher or gateway can make data available, but it cannot substitute payload bytes, change the metadata URI, or modify observation fields without causing independent verification to fail.
+## What the verifier checks
 
-## Off-chain verification
+The verifier decodes the canonical proof, reconstructs the root and checks the Ed25519 signature on the header. It compares the signed device ID to the expected ID and hashes the supplied payload and URI. Pass an empty string to `--metadata-uri` if the device signed an empty URI.
 
-An independent verifier retrieves the registration/key history and the on-chain commitment event, then fetches the metadata manifest and payload. It verifies:
+Try changing the temperature to 21.6 in the payload file and rerunning the verifier. The signature still covers the original header, but the new payload digest no longer matches the signed leaf.
 
-1. the payload bytes hash to the envelope’s `payload_hash`;
-2. the metadata URI hashes to the envelope’s `metadata_uri_hash`;
-3. the leaf matches the signed Merkle root and the header signature verifies with the registered Ed25519 public key valid at the commitment block;
-4. the envelope fields match the on-chain event; and
-5. the event sender was the registered EVM address at that block and its sequence is consistent.
-
-This proves data integrity and device-key evidence independently of the off-chain storage provider. It does not, by itself, prove hardware state; that requires the planned hardware-attestation extension.
+The reported content hash is a SHA-256 fingerprint of the encoded proof. The same proof can verify repeatedly. Apply a separate [replay policy](replay.md) before counting a reading as new.

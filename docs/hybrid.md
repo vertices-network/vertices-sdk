@@ -1,12 +1,12 @@
 # Hybrid signing and trusted enrollment
 
-Suite 1 requires **both** strict Ed25519 and pure ML-DSA-65 with an empty context. Both providers receive the same canonical [batch header](batch.md#wire-format) byte slice. The SDK performs no prehash or message transformation. A valid signature authenticates a device statement. Sensor accuracy, sample freshness, secure boot and on-chain publication require separate evidence.
+Suite 1 requires **both** strict Ed25519 and pure ML-DSA-65 with an empty context. Both providers receive the same canonical [batch header](batch.md#wire-format) byte slice. The SDK performs no prehash or message transformation. A valid signature authenticates a device statement. Sensor accuracy, sample freshness, secure boot and durable storage require separate evidence.
 
 For an introduction, [compare classical and post-quantum signatures](post-quantum.md) and try [the hybrid signature rule](signatures.md#try-the-hybrid-rule).
 
 ## Run the checks
 
-Inside `nix develop`, run the following commands without a wallet, RPC connection or hardware.
+Inside `nix develop`, run the following commands on your host computer.
 
 ```sh
 cargo test -p vertices-crypto-host --features software
@@ -37,7 +37,7 @@ flowchart TD
     class H4,H12,H5 sibling
 ```
 
-The three highlighted hashes come from the proof. The verifier derives their left or right positions from the index and count. Acceptance requires a matching root, both signatures, a valid enrollment and exact payload and URI hashes. [Base anchoring](batch-anchor.md) adds an optional event check.
+The three highlighted hashes come from the proof. The verifier derives their left or right positions from the index and count. Acceptance requires a matching root, both signatures, a valid enrollment and exact payload and URI hashes.
 
 Run `just demo batch` for one proof. To disclose two readings from the same five-reading batch, use a fresh output directory and zero-based indices. The first index goes directly under the output directory. Each additional index gets its own subdirectory.
 
@@ -57,7 +57,7 @@ verify_reading target/demo --ingest target/demo/ledger
 verify_reading target/demo/index-4 --ingest target/demo/ledger
 ```
 
-The third reading has sequence 3 and a 3,830-byte proof with three sibling hashes. The fifth needs only one sibling. Each proof includes the signed header. Keep the payload and URI files byte-exact, including any final newline. The verifier never fetches the URI. It reports `anchor: unchecked (offline)`. Neither signature establishes sensor accuracy or when the reading was captured.
+The third reading has sequence 3 and a 3,830-byte proof with three sibling hashes. The fifth needs only one sibling. Each proof includes the signed header. Keep the payload and URI files byte-exact, including any final newline. The verifier never fetches the URI. Neither signature establishes sensor accuracy or when the reading was captured.
 
 The [fixture generator](../tests/demo_pin.py) derives the public keys independently using OpenSSL. Run `python3 -B tests/demo_pin.py` to regenerate the test enrollment. The two simulator seeds are public, so anyone can sign for this identity. The ML-DSA signature can change between runs. Keep this identity out of production trust stores.
 

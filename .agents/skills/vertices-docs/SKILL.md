@@ -10,7 +10,7 @@ Update those sources in the same change when authorized. Preserve a review-only 
 - Wire layout, limits and Merkle behavior affect docs/batch.md, Rustdoc, fixtures and the browser example.
 - Signing, provisioning and ingestion affect docs/hybrid.md, docs/security.md and docs/agents.md.
 - CLI and command changes affect README.md, docs/quickstart.md, docs/agents.md and tests/batch_demo.py.
-- Contracts and event checks affect docs/batch-anchor.md, docs/base-sepolia.md and docs/observation-flow.md.
+- Evidence export, storage and retrieval affect docs/publication.md, docs/observation-flow.md and the matching diagrams in docs/site/diagrams.py.
 - FFI, platforms and measurements affect headers, docs/embedded.md and docs/benchmarks.md. Distinguish board data from host and emulator results.
 
 Review related diagrams in docs/site and executable examples. Keep public API comments close to code.
