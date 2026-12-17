@@ -33,15 +33,15 @@ batch:
 
 # Test RAM, custom storage, NOR power cuts and the C journal.
 recovery:
-    cargo test --locked -p vertices-spool
+    cargo test --locked -p vertices-storage
     cargo build --locked -p vertices-c-ffi --features journal
     cc -std=c11 -Icrates/vertices-c-ffi/include tests/journal.c "${CARGO_TARGET_DIR:-target}/debug/libvertices_c_ffi.a" -lm -ldl -lpthread -o "${CARGO_TARGET_DIR:-target}/debug/journal-test"
     "${CARGO_TARGET_DIR:-target}/debug/journal-test"
     cargo build --release --locked -p vertices-c-ffi --features journal --target thumbv8m.main-none-eabi
     cargo build --release --locked -p vertices-c-ffi --features journal --target riscv32imac-unknown-none-elf
-    cargo test --locked -p vertices-spool --no-default-features
-    cargo check --locked -p vertices-spool --no-default-features --target riscv32imac-unknown-none-elf
-    cargo check --locked -p vertices-spool --no-default-features --target thumbv8m.main-none-eabi
+    cargo test --locked -p vertices-storage --no-default-features
+    cargo check --locked -p vertices-storage --no-default-features --target riscv32imac-unknown-none-elf
+    cargo check --locked -p vertices-storage --no-default-features --target thumbv8m.main-none-eabi
 
 # Kill and restore the actual demo process during collection and before ACK.
 live:

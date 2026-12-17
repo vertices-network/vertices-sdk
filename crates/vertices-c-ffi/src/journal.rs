@@ -12,7 +12,7 @@ use vertices_core::{
     merkle::MAX_LEAVES,
     sha384,
 };
-use vertices_spool::{
+use vertices_storage::{
     BatchJournal, BatchStorage, CURSOR_BYTES, Cursor, CursorStore, DATA_BYTES, Error, SLOT_BYTES,
     VolatileCursor,
 };

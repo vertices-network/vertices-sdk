@@ -2,7 +2,7 @@ use embedded_storage::nor_flash::{ErrorType, NorFlash, NorFlashErrorKind, ReadNo
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use vertices_core::{PayloadCodec, batch::*, sha384};
-use vertices_spool::{Error, flash::*};
+use vertices_storage::{Error, flash::*};
 
 const KEYS: Keys = Keys {
     device_id: [3; 16],

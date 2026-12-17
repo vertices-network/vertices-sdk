@@ -5,7 +5,7 @@ members = [
   "benchmarks",
   "benchmarks/ffi",
   "crates/vertices-core",
-  "crates/vertices-spool",
+  "crates/vertices-storage",
   "crates/vertices-crypto",
   "crates/vertices-crypto-host",
   "crates/vertices-crypto-portable",

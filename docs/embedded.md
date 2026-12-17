@@ -450,7 +450,7 @@ Across all 36 cycles, verification stayed between 61.039 and 61.250 ms. Signing 
 
 ### Memory and execution
 
-The [Waveshare ESP32-C6-Pico](https://docs.waveshare.com/ESP32-C6-Pico) has 512 KiB of high-performance SRAM and 4 MiB of flash. The standalone reduced-RAM benchmark configured the CPU for 160 MHz and reserved 64 KiB for the FreeRTOS main task. The benchmark excludes Wi-Fi, TLS, a persistent MCU spool and external key transport.
+The [Waveshare ESP32-C6-Pico](https://docs.waveshare.com/ESP32-C6-Pico) has 512 KiB of high-performance SRAM and 4 MiB of flash. The standalone reduced-RAM benchmark configured the CPU for 160 MHz and reserved 64 KiB for the FreeRTOS main task. The benchmark excludes Wi-Fi, TLS, a persistent MCU journal and external key transport.
 
 | Measurement | Result | Scope |
 | --- | ---: | --- |

@@ -3,7 +3,7 @@
 use embedded_storage::nor_flash::{self, ErrorType, NorFlash, NorFlashErrorKind, ReadNorFlash};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use vertices_spool::{
+use vertices_storage::{
     Error, Head,
     flash::{Cursor, CursorStore},
 };

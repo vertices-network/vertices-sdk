@@ -1,7 +1,7 @@
 #![cfg(feature = "std")]
 use std::{cell::Cell, fs, io, path::PathBuf, rc::Rc};
 use vertices_core::{PayloadCodec, batch::*, sha384};
-use vertices_spool::{Checkpoint, Error, Head, Journal};
+use vertices_storage::{Checkpoint, Error, Head, Journal};
 
 const KEYS: Keys = Keys {
     device_id: [3; 16],
@@ -36,7 +36,7 @@ struct TestLog {
 impl TestLog {
     fn new(name: &str) -> Self {
         let path =
-            std::env::temp_dir().join(format!("vertices-spool-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("vertices-storage-{}-{name}", std::process::id()));
         fs::File::create_new(&path).unwrap();
         Self {
             path,

@@ -17,7 +17,7 @@ use vertices_core::{
 use vertices_crypto::{hybrid::SigningBuffer, software::SoftwareEd25519Signer};
 use vertices_crypto_portable::{PortableMlDsa65Signer, RamMode};
 use vertices_live_view::{Reading as ViewReading, verified_batch};
-use vertices_spool::flash::{FlashJournal, Reading};
+use vertices_storage::flash::{FlashJournal, Reading};
 
 const PIN: &[u8] = include_bytes!("../../../tests/fixtures/device.cbor");
 const WIDTH: u16 = 8;

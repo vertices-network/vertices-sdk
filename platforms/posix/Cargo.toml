@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 vertices-core = { path = "../../crates/vertices-core" }
-vertices-spool = { path = "../../crates/vertices-spool", default-features = false }
+vertices-storage = { path = "../../crates/vertices-storage", default-features = false }
 vertices-crypto = { path = "../../crates/vertices-crypto", features = ["software"] }
 vertices-live-view = { path = "../../demos/live" }
 vertices-crypto-portable = { path = "../../crates/vertices-crypto-portable" }

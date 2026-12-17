@@ -627,7 +627,7 @@ dependencies = [
  "vertices-crypto",
  "vertices-crypto-host",
  "vertices-crypto-portable",
- "vertices-spool",
+ "vertices-storage",
 ]
 
 [[package]]
@@ -646,7 +646,7 @@ dependencies = [
  "vertices-crypto",
  "vertices-crypto-host",
  "vertices-crypto-portable",
- "vertices-spool",
+ "vertices-storage",
 ]
 
 [[package]]
@@ -673,7 +673,7 @@ dependencies = [
  "ed25519-dalek",
  "vertices-core",
  "vertices-crypto",
- "vertices-spool",
+ "vertices-storage",
 ]
 
 [[package]]
@@ -706,7 +706,7 @@ dependencies = [
  "vertices-crypto",
  "vertices-crypto-portable",
  "vertices-live-view",
- "vertices-spool",
+ "vertices-storage",
 ]
 
 [[package]]
@@ -728,11 +728,11 @@ dependencies = [
  "vertices-core",
  "vertices-crypto",
  "vertices-crypto-host",
- "vertices-spool",
+ "vertices-storage",
 ]
 
 [[package]]
-name = "vertices-spool"
+name = "vertices-storage"
 version = "0.1.0"
 dependencies = [
  "embedded-storage",
