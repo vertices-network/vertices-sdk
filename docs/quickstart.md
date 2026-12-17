@@ -70,14 +70,16 @@ public test keys. No board is needed.
    **Last signed** shows a completed batch. **Inspect full evidence** shows
    the original payload, URI, sibling hashes and both signatures.
 2. Choose **Cut power** midway through a batch, then **Restore power**.
-   The supervisor kills and restarts the process. A partial batch closes
+   The supervisor kills and restarts both processes. A partial batch closes
    on recovery. Compare the sequence numbers and verified count.
 3. Choose **Drop next ACK**. After delivery the node stops before recording
    confirmation. Restore power to replay the same signed evidence. The
    duplicate counter increments without accepting the readings twice.
 
-The Rust node signs with the portable provider and checks every proof with
-the host verifier against a pinned fixture. The browser independently rebuilds
+The Rust node signs with the portable provider. A separate Rust receiver
+checks the entire batch against a pinned fixture and saves the evidence and
+readings before [signing a receipt](publication.md#when-can-the-device-delete-a-batch).
+The node rejects an incorrect signature and keeps its sealed batch for retry. The browser independently rebuilds
 the root and selected path from leaf hashes. Each reading doubles as a
 heartbeat. The view goes offline after three seconds of silence or immediately
 when power is cut. A disconnected viewer cannot report node health.
@@ -85,7 +87,8 @@ when power is cut. A disconnected viewer cannot report node health.
 This local exercise retains ten signed batches in the viewer. Its POSIX
 checkpoint supports process restart but cannot prevent deliberate rollback.
 Stopping the supervisor with Ctrl-C clears the temporary partition and
-receiver state. Run `just test live` for the process test and
+receiver state. Run `just test live` to drop the first receipt, restart both
+processes and check that readings 1–8 are stored once before 9 arrives. Run
 `just test recovery` for [flash fault injection](batch.md#power-loss-on-nor-flash).
 
 ## Connect to a Zenoh publisher

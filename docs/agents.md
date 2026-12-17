@@ -39,7 +39,7 @@ Use `just --dry-run` before a command that flashes a board or writes device sett
 | Canonical CBOR, inclusion or recovery | `cargo test -p vertices-core -p vertices-storage` |
 | RAM, custom storage, NOR recovery and the C journal | `just test recovery` |
 | Durable receiver and signed receipts | `cargo test --locked -p vertices-receiver` |
-| Live POSIX node | `just test live` |
+| POSIX node, receiver restart and lost ACK | `just test live` |
 | Hybrid signature interoperability | `just test crypto` |
 | Direct telemetry and the read-only viewer | `just test zenoh` |
 | ESP32-C6-Pico demo | `just board c6 test` for host checks. `just board c6 build` embeds private Wi-Fi settings. Flash separately on an authorized board. Use `just board c6 attach [IPv4]` to observe it over Wi-Fi without flashing. |

@@ -8,6 +8,8 @@ The [offline demo](docs/quickstart.md) signs a Merkle batch with Ed25519 and ML-
 
 The [ESP32-C6 demo](docs/embedded.md#esp32-c6-pico-live-demo) signs synthetic batches using public fixture keys. Its visualization queue is volatile and the sequence resets on boot. A real sensor, protected credentials, durable delivery and an independent archive are still needed.
 
+The [host receiver](docs/publication.md#when-can-the-device-delete-a-batch) archives verified batches and signs Ed25519 receipts. The POSIX process test drops a receipt and restarts both sides. The read-only Zenoh viewer does not acknowledge delivery.
+
 ## Priorities
 
 ### P1 — Configurable storage and recovery
