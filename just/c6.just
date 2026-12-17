@@ -24,7 +24,16 @@ attach address="auto":
 logs port:
     python3 -B demos/live/c6.py --logs --port {{quote(port)}}
 
+# Flash the USB-only fixture, drop an ACK and reset both endpoints.
+delivery port:
+    scripts/build-c6.sh --usb-delivery
+    cargo build --locked --release -p vertices-live-node
+    python3 -B demos/live/c6_delivery.py "${CARGO_TARGET_DIR:-target}/release/vertices-live-node" --port {{quote(port)}}
+
 # Test board messages, portable signing and clock sync without a board.
 test:
     VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}" cargo test --locked --manifest-path platforms/embassy/esp32-c6-pico/Cargo.toml --lib
     python3 -B demos/live/test_c6.py
+    cargo build --locked --release -p vertices-live-node
+    VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}" cargo build --locked --manifest-path platforms/embassy/esp32-c6-pico/Cargo.toml --bin c6-delivery --no-default-features --features usb-delivery
+    python3 -B demos/live/c6_delivery.py "${CARGO_TARGET_DIR:-target}/release/vertices-live-node" --native "${CARGO_TARGET_DIR:-platforms/embassy/esp32-c6-pico/target}/debug/c6-delivery"

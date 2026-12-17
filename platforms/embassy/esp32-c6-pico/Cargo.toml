@@ -9,14 +9,28 @@ publish = false
 [workspace]
 resolver = "3"
 
+[features]
+default = ["wifi"]
+wifi = []
+usb-delivery = ["dep:vertices-storage"]
+
+[[bin]]
+name = "c6-delivery"
+path = "src/delivery.rs"
+required-features = ["usb-delivery"]
+test = false
+bench = false
+
 # The firmware entry point needs a bare-metal target. Host tests use lib.rs.
 [[bin]]
 name = "vertices-c6"
 path = "src/main.rs"
+required-features = ["wifi"]
 test = false
 bench = false
 
 [dependencies]
+vertices-storage = { path = "../../../crates/vertices-storage", default-features = false, optional = true }
 vertices-core = { path = "../../../crates/vertices-core" }
 vertices-crypto = { path = "../../../crates/vertices-crypto", features = ["software"] }
 vertices-crypto-portable = { path = "../../../crates/vertices-crypto-portable", features = ["reduced-ram"] }

@@ -4,6 +4,10 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("none") {
         return;
     }
+    println!("cargo:rustc-link-arg=-Tlinkall.x");
+    if env::var_os("CARGO_FEATURE_WIFI").is_none() {
+        return;
+    }
     const HELPER: &str = "../../../demos/live/c6_wifi.py";
     let wifi = env::var_os("C6_WIFI_FILE").unwrap_or_else(|| ".env".into());
     println!("cargo:rerun-if-changed={HELPER}");
@@ -19,5 +23,4 @@ fn main() {
         .status()
         .expect("run python3 to load local Wi-Fi settings");
     assert!(status.success(), "C6 Wi-Fi configuration failed");
-    println!("cargo:rustc-link-arg=-Tlinkall.x");
 }

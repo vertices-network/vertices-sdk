@@ -8,6 +8,12 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}/c6"
 umask 077
 mkdir -p "$CARGO_TARGET_DIR"
 chmod 700 "$CARGO_TARGET_DIR"
+binary=vertices-c6
+options=()
+if [[ ${1:-} == --usb-delivery ]]; then
+    binary=c6-delivery
+    options=(--no-default-features --features usb-delivery)
+fi
 wifi_file=${1:-.env}
 if [[ "$wifi_file" == .env && ! -f .env ]]; then
     wifi_file="$board/.env"
@@ -30,7 +36,7 @@ if [[ -z "${CC_riscv32imac_unknown_none_elf:-}" ]]; then
 fi
 export CFLAGS_riscv32imac_unknown_none_elf="${CFLAGS_riscv32imac_unknown_none_elf:-} -march=rv32imac -mabi=ilp32"
 export VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}"
-cargo build --manifest-path "$board/Cargo.toml" --locked --release --target "$target"
-elf="$CARGO_TARGET_DIR/$target/release/vertices-c6"
+cargo build --manifest-path "$board/Cargo.toml" --locked --release --target "$target" --bin "$binary" "${options[@]}"
+elf="$CARGO_TARGET_DIR/$target/release/$binary"
 espflash save-image --skip-update-check --chip esp32c6 --flash-size 4mb "$elf" "$elf.bin"
 chmod 600 "$elf.bin"

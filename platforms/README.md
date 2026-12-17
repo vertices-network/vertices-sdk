@@ -17,6 +17,7 @@ linker, panic handler or feature selection for other platforms.
   temperature source with reduced-RAM signing and a direct Zenoh listener.
   The board owns SNTP bootstrap and LAN discovery. Sampling runs without a viewer.
   See the [build and flash steps](../docs/embedded.md#esp32-c6-pico-live-demo).
+  The [USB fixture](../docs/embedded.md#recover-a-batch-over-usb) tests delivery with host-backed storage.
   A real sensor, protected cursor and durable flash adapter are still pending.
 - The [Zephyr benchmark](../benchmarks/zephyr/) exercises the C interface.
   A Zephyr sensor application will own the RTOS and board integration.
