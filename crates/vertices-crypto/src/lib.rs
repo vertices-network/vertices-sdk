@@ -5,6 +5,7 @@
 //! desktop simulation and tests; production backends are hardware adapters.
 
 pub mod hybrid;
+pub mod receipt;
 pub mod se050;
 
 #[cfg(feature = "software")]

@@ -721,6 +721,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vertices-receiver"
+version = "0.1.0"
+dependencies = [
+ "vertices-core",
+ "vertices-crypto",
+ "vertices-crypto-host",
+]
+
+[[package]]
 name = "vertices-sim"
 version = "0.1.0"
 dependencies = [
