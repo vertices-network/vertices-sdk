@@ -38,4 +38,4 @@ embassy-time = { version = "0.5.1", optional = true }
 embassy-time = { version = "0.5.1", optional = true, features = ["std"] }
 embassy-executor = { version = "0.9.1", optional = true, features = ["arch-std", "executor-thread"] }
 vertices-crypto-host = { path = "../crates/vertices-crypto-host" }
-vertices-spool = { path = "../crates/vertices-spool" }
+vertices-storage = { path = "../crates/vertices-storage" }

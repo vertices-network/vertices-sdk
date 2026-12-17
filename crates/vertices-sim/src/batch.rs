@@ -12,7 +12,7 @@ use vertices_crypto::{
     software::SoftwareEd25519Signer,
 };
 use vertices_crypto_host::{HostVerifier, software::SoftwareMlDsa65Signer};
-use vertices_spool::Archive;
+use vertices_storage::Archive;
 
 const USAGE: &str = "usage: vertices-sim batch --count 1..256 --index N [--index M ...] [--first-sequence N] --out NEW_DIR [--export-evidence]";
 // Test-only public pin, generated independently of the simulator with OpenSSL.

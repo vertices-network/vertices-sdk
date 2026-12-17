@@ -40,7 +40,7 @@ absolute URLs. The organization website stays in its own repository.
 ## What this repository provides
 
 - `vertices-core`: allocation-free canonical-CBOR observation envelopes and hashing primitives for constrained devices.
-- `vertices-spool` is optional. [Choose RAM, a NOR partition or a custom backend](docs/storage.md). Persistent recovery requires an independent trusted checkpoint. The host file journal retains history.
+- `vertices-storage` is optional. [Choose RAM, a NOR partition or a custom backend](docs/storage.md). Persistent recovery requires an independent trusted checkpoint. The host file journal retains history.
 - `vertices-crypto` coordinates both signatures and checks device enrollment, epochs, sequence ranges and revocation without allocating.
 - `vertices-crypto-portable` provides an experimental `no_std` ML-DSA-65 signer and hybrid verifier with [selectable RAM usage](docs/embedded.md#select-an-sdk-memory-mode).
 - `vertices-crypto-host` provides desktop verification and a feature-gated software signer for testing.
@@ -126,7 +126,7 @@ The `vertices_core::merkle` module computes SHA-384 roots and verifies inclusion
 Run the host tests and bare-metal checks inside `nix develop`. The shell includes the `thumbv8m.main-none-eabi` target.
 
 ```sh
-cargo test -p vertices-core -p vertices-spool
+cargo test -p vertices-core -p vertices-storage
 cargo test -p vertices-crypto-host --features software
 just test crypto
 just test core

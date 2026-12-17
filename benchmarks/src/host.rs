@@ -16,7 +16,7 @@ use vertices_crypto::{
     software::SoftwareEd25519Signer,
 };
 use vertices_crypto_host::HostVerifier;
-use vertices_spool::{Checkpoint, Head, Journal};
+use vertices_storage::{Checkpoint, Head, Journal};
 
 struct Volatile(Head);
 impl Checkpoint for Volatile {
@@ -44,7 +44,7 @@ fn storage(count: u16, evidence: &[u8]) -> (u64, usize, usize, usize) {
     journal.flush().unwrap();
     journal.seal(evidence).unwrap();
     journal.acknowledge(sha384(evidence)).unwrap();
-    let spool = fs::metadata(&path).unwrap().len();
+    let journal_bytes = fs::metadata(&path).unwrap().len();
     let archive = journal.archived_batch(1).unwrap().unwrap();
     drop(journal);
     fs::remove_file(path).unwrap();
@@ -61,7 +61,7 @@ fn storage(count: u16, evidence: &[u8]) -> (u64, usize, usize, usize) {
         min = min.min(size);
         max = max.max(size);
     }
-    (spool, upload, min, max)
+    (journal_bytes, upload, min, max)
 }
 
 // Exercise the SE050 wire format with a software stand-in. Do not include
@@ -136,9 +136,9 @@ fn main() {
             values[RUNS / 2]
         };
         let bytes = &group[0].1;
-        let (spool, upload, min, max) = storage(count, bytes);
+        let (journal_bytes, upload, min, max) = storage(count, bytes);
         println!(
-            "{count},{},{},{},{},{spool},{upload},{:.2},{min},{max}",
+            "{count},{},{},{},{},{journal_bytes},{upload},{:.2},{min},{max}",
             median(|s| s.build_us),
             median(|s| s.sign_us),
             median(|s| s.verify_us),

@@ -10,4 +10,4 @@ vertices-core = { path = "../vertices-core" }
 vertices-crypto = { path = "../vertices-crypto", features = ["software"] }
 hex.workspace = true
 vertices-crypto-host = { path = "../vertices-crypto-host", features = ["software"] }
-vertices-spool = { path = "../vertices-spool" }
+vertices-storage = { path = "../vertices-storage" }

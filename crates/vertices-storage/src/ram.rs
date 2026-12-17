@@ -76,7 +76,7 @@ impl<const N: usize> BatchStorage for RamStorage<N> {
 /// authorized for this session. This constructor does not establish freshness.
 ///
 /// ```
-/// use vertices_spool::RamJournal;
+/// use vertices_storage::RamJournal;
 /// use vertices_core::{PayloadCodec, batch::{Keys, Leaf}};
 /// let device = [1; 16];
 /// let keys = Keys {device_id: device, epoch: 1, key_set_id: [2; 48]};

@@ -16,7 +16,7 @@ use vertices_crypto::{
     software::SoftwareEd25519Signer,
 };
 use vertices_crypto_host::{HostVerifier, software::SoftwareMlDsa65Signer};
-use vertices_spool::{Checkpoint, Head, Journal};
+use vertices_storage::{Checkpoint, Head, Journal};
 
 const DEVICE: [u8; 16] = *b"vertices-device1";
 const URI: &[u8] = b"ipfs://readings";

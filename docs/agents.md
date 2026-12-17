@@ -36,7 +36,7 @@ Use `just --dry-run` before a command that flashes a board or writes device sett
 
 | Change | Run locally inside the development shell |
 | --- | --- |
-| Canonical CBOR, inclusion or recovery | `cargo test -p vertices-core -p vertices-spool` |
+| Canonical CBOR, inclusion or recovery | `cargo test -p vertices-core -p vertices-storage` |
 | RAM, custom storage, NOR recovery and the C journal | `just test recovery` |
 | Live POSIX node | `just test live` |
 | Hybrid signature interoperability | `just test crypto` |

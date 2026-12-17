@@ -1,5 +1,5 @@
 use vertices_core::{PayloadCodec, batch::*, sha384};
-use vertices_spool::{
+use vertices_storage::{
     BatchJournal, BatchStorage, Cursor, CursorStore, DATA_BYTES, Error, RamJournal, RamStorage,
     SLOT_BYTES, VolatileCursor,
 };

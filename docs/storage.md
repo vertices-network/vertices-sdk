@@ -1,6 +1,6 @@
 # Choose storage and recovery
 
-The smallest Vertices integration needs **no filesystem, flash partition, RTOS, network stack or heap**. Use `vertices-core` to build a batch. Add `vertices-spool` only if you want the SDK to retain readings, manage retries or recover after a reset.
+The smallest Vertices integration needs **no filesystem, flash partition, RTOS, network stack or heap**. Use `vertices-core` to build a batch. Add `vertices-storage` only if you want the SDK to retain readings, manage retries or recover after a reset.
 
 ## What must survive a reset?
 
@@ -11,11 +11,11 @@ The smallest Vertices integration needs **no filesystem, flash partition, RTOS, 
 
 ## Start with RAM
 
-In a bare-metal Rust application, depend on `vertices-core` and add `vertices-spool` with `default-features = false` to disable the host filesystem journal. This example collects one reading and freezes the header. The device ID and key set below are test values. In production, take the keys from the provisioned enrollment.
+In a bare-metal Rust application, depend on `vertices-core` and add `vertices-storage` with `default-features = false` to disable the host filesystem journal. This example collects one reading and freezes the header. The device ID and key set below are test values. In production, take the keys from the provisioned enrollment.
 
 ```rust
 use vertices_core::{PayloadCodec, batch::{Keys, Leaf}};
-use vertices_spool::RamJournal;
+use vertices_storage::RamJournal;
 
 let device = [1; 16];
 let keys = Keys { device_id: device, epoch: 1, key_set_id: [2; 48] };
@@ -37,11 +37,11 @@ The SDK controls the order of writes. Your application chooses the medium and su
 
 | Interface | Responsibility |
 | --- | --- |
-| [BatchStorage](../crates/vertices-spool/src/journal.rs) | Store 1–256 opaque 256-byte slots and the sealed evidence. Never damage a committed slot when writing another. A durable backend must sync writes before returning success. |
-| [CursorStore](../crates/vertices-spool/src/journal.rs) | Load the checkpoint and atomically compare and advance it. Protect it against rollback. A missing checkpoint on an enrolled device is an error. |
+| [BatchStorage](../crates/vertices-storage/src/journal.rs) | Store 1–256 opaque 256-byte slots and the sealed evidence. Never damage a committed slot when writing another. A durable backend must sync writes before returning success. |
+| [CursorStore](../crates/vertices-storage/src/journal.rs) | Load the checkpoint and atomically compare and advance it. Protect it against rollback. A missing checkpoint on an enrolled device is an error. |
 | `BatchJournal` | Check sequence and key continuity, bind evidence to a frozen header, retry identical bytes and retire only the acknowledged batch. |
 
-Use `BatchJournal::with_storage(backend, cursor_store, device, 60)` for a custom medium such as FRAM. Set `can_reopen()` to false for volatile slots. See the [custom backend tests](../crates/vertices-spool/tests/storage.rs) and [NOR power-cut guide](batch.md#power-loss-on-nor-flash).
+Use `BatchJournal::with_storage(backend, cursor_store, device, 60)` for a custom medium such as FRAM. Set `can_reopen()` to false for volatile slots. See the [custom backend tests](../crates/vertices-storage/tests/storage.rs) and [NOR power-cut guide](batch.md#power-loss-on-nor-flash).
 
 Provision `Cursor::initial(device, first)` once. The 84-byte cursor encoding carries the device, sequence position, count, evidence length, revision and digest. Encoding does not protect it from replacement. A persistent cursor advances on **each append, seal and acknowledgement**. Account for write endurance even if the payloads stay in RAM.
 

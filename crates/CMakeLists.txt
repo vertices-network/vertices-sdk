@@ -39,7 +39,7 @@ set(VERTICES_C_FFI_ARCHIVE
 
 file(GLOB_RECURSE VERTICES_RUST_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/vertices-core/src/*.rs"
-    "${CMAKE_CURRENT_LIST_DIR}/vertices-spool/src/*.rs"
+    "${CMAKE_CURRENT_LIST_DIR}/vertices-storage/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto-portable/src/*.rs"
@@ -58,7 +58,7 @@ add_custom_command(
             "${VERTICES_SDK_DIR}/Cargo.toml"
             "${VERTICES_SDK_DIR}/Cargo.lock"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-core/Cargo.toml"
-            "${CMAKE_CURRENT_LIST_DIR}/vertices-spool/Cargo.toml"
+            "${CMAKE_CURRENT_LIST_DIR}/vertices-storage/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-crypto/Cargo.toml"
             "${CMAKE_CURRENT_LIST_DIR}/vertices-c-ffi/Cargo.toml"
     VERBATIM

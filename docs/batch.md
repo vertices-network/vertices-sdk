@@ -57,7 +57,7 @@ Journaling is optional. [Choose a storage profile](storage.md) to compare RAM, N
 
 `Batch` accepts a single device, key set and contiguous sequence range. Use `DEFAULT_DEADLINE_SECS` (60 seconds) or an explicit positive interval. Pass monotonic seconds to `push` and call `poll` on timer ticks even when the sensor is idle. The timer starts at the first successful append. Flush immediately at 256 leaves, sequence exhaustion, explicit close, deadline or rotation. Finish the old batch with its original keys before switching. A rejected reading stays with the caller for retry.
 
-`vertices-spool` is a host implementation for one device per journal. It requires a separate trusted `Checkpoint` implementation. Provision `Head::initial(device, first_sequence)` once. The checkpoint must atomically compare and advance the revision and digest on rollback-resistant storage. Never reconstruct a lost checkpoint from the log. The in-memory checkpoint in the tests is unsuitable for production.
+The host `Journal` in `vertices-storage` handles one device per file. It requires a separate trusted `Checkpoint` implementation. Provision `Head::initial(device, first_sequence)` once. The checkpoint must atomically compare and advance the revision and digest on rollback-resistant storage. Never reconstruct a lost checkpoint from the log. The in-memory checkpoint in the tests is unsuitable for production.
 
 1. Open a journal on a filesystem with exclusive file locking and durable sync. Supply the original device and starting sequence at every open. Archive payloads and URI bytes separately if needed for disclosure.
 2. Call `append` for each leaf. Release the caller's copy after success. Each record stores the epoch, key set ID and canonical leaf. An append returning true requires a flush. Call `poll` when idle or changing keys.
@@ -68,8 +68,8 @@ The journal writes a big-endian u16 length followed by a tagged record, syncs th
 
 ## Power loss on NOR flash
 
-Use [FlashJournal](../crates/vertices-spool/src/flash.rs) from
-`vertices-spool` with `default-features = false` for a single pending batch
+Use [FlashJournal](../crates/vertices-storage/src/flash.rs) from
+`vertices-storage` with `default-features = false` for a single pending batch
 without a heap. The host file journal above retains history. This smaller
 profile releases the last batch on acknowledgement. Both use the same
 sequence, deadline, key rotation and frozen-header rules.

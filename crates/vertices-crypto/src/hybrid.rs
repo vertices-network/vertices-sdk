@@ -60,7 +60,7 @@ impl SigningBuffer {
     }
 
     /// The two signers see the same header buffer. The returned evidence
-    /// borrows the caller's storage and can be encoded directly into a spool.
+    /// borrows the caller's storage and can be encoded directly into a journal.
     pub fn sign(
         &mut self,
         header: &Header,

@@ -61,6 +61,7 @@ impl Head {
         Self {
             revision: 0,
             digest: Sha384::new()
+                // Persisted journal domain. Changing it would invalidate existing checkpoints.
                 .chain_update(b"vertices.network/spool")
                 .chain_update(device)
                 .chain_update(first.to_be_bytes())
