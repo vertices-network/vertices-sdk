@@ -1,7 +1,7 @@
 #![cfg_attr(target_os = "none", no_std)]
 #![cfg_attr(target_os = "none", no_main)]
 //! USB recovery fixture. The device owns the journal, signing and ACK policy.
-//! The bench supplies opaque storage over USB and runs an independent receiver.
+//! The bench runs an independent receiver. NOR builds keep all device state on the C6.
 //! A native build uses the same protocol over stdin/stdout for CI.
 use core::cell::RefCell;
 use vertices_c6::{ENROLLMENT, sample, write_usb_frame};
@@ -129,7 +129,7 @@ fn random(out: &mut [u8; 32]) -> Result<(), vertices_crypto::Error> {
 }
 
 #[inline(never)]
-fn collect(j: &mut BatchJournal<&Link, &Link>, pin: &Enrollment<'_>) {
+fn collect<B: BatchStorage, C: CursorStore>(j: &mut BatchJournal<B, C>, pin: &Enrollment<'_>) {
     let keys = pin.keys();
     for i in 0..8 {
         let seq = j.next_sequence().unwrap().unwrap();
@@ -150,7 +150,7 @@ fn collect(j: &mut BatchJournal<&Link, &Link>, pin: &Enrollment<'_>) {
 }
 
 #[inline(never)]
-fn seal(j: &mut BatchJournal<&Link, &Link>, pin: &Enrollment<'_>) {
+fn seal<B: BatchStorage, C: CursorStore>(j: &mut BatchJournal<B, C>, pin: &Enrollment<'_>) {
     let header = j.flush().unwrap();
     let ed = SoftwareEd25519Signer::from_seed([0x42; 32]);
     let pq = PortableMlDsa65Signer::from_seed(&[0x24; 32], RamMode::Reduced, random).unwrap();
@@ -161,27 +161,80 @@ fn seal(j: &mut BatchJournal<&Link, &Link>, pin: &Enrollment<'_>) {
     j.seal(&out[..len]).unwrap();
 }
 
-fn run(mut port: Port) {
-    let pin = Enrollment::decode(ENROLLMENT).unwrap();
-    let fresh = loop {
-        match read(&mut port) {
-            b'?' => port.write(b"VX-READY\n").unwrap(),
-            b'I' => break true,
-            b'O' => break false,
+fn handshake(port: &mut Port, marker: &[u8]) -> u8 {
+    loop {
+        match read(port) {
+            b'?' => port.write(marker).unwrap(),
+            cmd @ (b'I' | b'O' | b'V') => return cmd,
             _ => (),
         }
-    };
+    }
+}
+
+#[cfg(not(all(feature = "nor-delivery", target_os = "none")))]
+fn run(mut port: Port) {
+    let pin = Enrollment::decode(ENROLLMENT).unwrap();
+    let fresh = handshake(&mut port, b"VX-READY\n") == b'I';
     let link = Link(RefCell::new(port));
     if fresh {
         let cursor = Cursor::initial(pin.device_id, 1).unwrap();
         link.exchange(b'i', 0, &cursor.encode(), &mut []).unwrap();
     }
     let mut j = BatchJournal::with_storage(&link, &link, pin.device_id, 60).unwrap();
-    if j.count().unwrap() == 0 {
-        collect(&mut j, &pin);
+    deliver(&link, &mut j, &pin, fresh);
+}
+
+#[cfg(all(feature = "nor-delivery", target_os = "none"))]
+fn run_nor(mut port: Port, mut flash: esp_storage::FlashStorage<'_>) {
+    use vertices_c6::nor;
+    let pin = Enrollment::decode(ENROLLMENT).unwrap();
+    let layout = nor::check_layout(&mut flash);
+    let flash = RefCell::new(flash);
+    let reason = esp_hal::system::reset_reason();
+    let cold = reason == Some(esp_hal::rtc_cntl::SocResetReason::ChipPowerOn);
+    let boot = layout.and_then(|_| nor::observe_boot(&flash, pin.device_id, cold));
+    let cmd = handshake(&mut port, b"VX-NOR\n");
+    let link = Link(RefCell::new(port));
+    let Ok(power_on) = boot else {
+        let _ = link.exchange(b'X', 0, b"partition table or boot record", &mut []);
+        return;
+    };
+    let Ok(mut j) = nor::open(&flash, pin.device_id, cmd == b'I') else {
+        let _ = link.exchange(b'X', 0, b"checkpoint or journal", &mut []);
+        return;
+    };
+    if cmd == b'V' {
+        if j.count().unwrap() == 0 && j.pending_publication().unwrap().is_none() {
+            let next = j.next_sequence().unwrap().unwrap();
+            link.exchange(b'Q', 0, &next.to_be_bytes(), &mut [])
+                .unwrap();
+        } else {
+            let _ = link.exchange(b'X', 0, b"batch still pending", &mut []);
+        }
+        return;
     }
-    if j.pending_publication().unwrap().is_none() {
-        seal(&mut j, &pin);
+    if cmd == b'O' {
+        let reason = reason.map_or(0, |r| r as u8);
+        link.exchange(b'B', 0, &[reason, power_on as u8], &mut [])
+            .unwrap();
+    }
+    deliver(&link, &mut j, &pin, cmd == b'I');
+    esp_hal::system::software_reset();
+}
+
+fn deliver<B: BatchStorage, C: CursorStore>(
+    link: &Link,
+    j: &mut BatchJournal<B, C>,
+    pin: &Enrollment<'_>,
+    fresh: bool,
+) {
+    if fresh {
+        collect(j, pin);
+        seal(j, pin);
+    } else if j.count().unwrap() != 8 || j.pending_publication().unwrap().is_none() {
+        // The retry must come entirely from the sealed journal.
+        let _ = link.exchange(b'X', 0, b"missing sealed batch", &mut []);
+        return;
     }
     loop {
         for i in 0..j.count().unwrap() {
@@ -215,6 +268,12 @@ fn run(mut port: Port) {
 fn main() -> ! {
     let p =
         esp_hal::init(esp_hal::Config::default().with_cpu_clock(esp_hal::clock::CpuClock::max()));
+    #[cfg(feature = "nor-delivery")]
+    run_nor(
+        Port::new(p.USB_DEVICE),
+        esp_storage::FlashStorage::new(p.FLASH),
+    );
+    #[cfg(not(feature = "nor-delivery"))]
     run(Port::new(p.USB_DEVICE));
     loop {
         core::hint::spin_loop()

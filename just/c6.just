@@ -30,9 +30,16 @@ delivery port:
     cargo build --locked --release -p vertices-live-node
     python3 -B demos/live/c6_delivery.py "${CARGO_TARGET_DIR:-target}/release/vertices-live-node" --port {{quote(port)}}
 
+# Replace the firmware and partition table, then test onboard NOR across reset or physical power loss.
+[arg("mode", pattern="reset|power")]
+nor port mode="reset":
+    scripts/build-c6.sh --nor-delivery
+    cargo build --locked --release -p vertices-live-node
+    python3 -B demos/live/c6_delivery.py "${CARGO_TARGET_DIR:-target}/release/vertices-live-node" --port {{quote(port)}} --nor {{quote(mode)}}
+
 # Test board messages, portable signing and clock sync without a board.
 test:
-    VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}" cargo test --locked --manifest-path platforms/embassy/esp32-c6-pico/Cargo.toml --lib
+    VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}" cargo test --locked --manifest-path platforms/embassy/esp32-c6-pico/Cargo.toml --lib --features nor-delivery
     python3 -B demos/live/test_c6.py
     cargo build --locked --release -p vertices-live-node
     VERTICES_MLDSA_SRC="${VERTICES_MLDSA_SRC:-$(scripts/mldsa-source.sh)}" cargo build --locked --manifest-path platforms/embassy/esp32-c6-pico/Cargo.toml --bin c6-delivery --no-default-features --features usb-delivery

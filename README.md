@@ -92,6 +92,11 @@ For a [USB recovery test](docs/embedded.md#recover-a-batch-over-usb), run
 `just board c6 delivery <port>`. This replaces the demo firmware and uses
 host-backed storage. Run `just board c6 test` to simulate it without a board.
 
+For [onboard NOR recovery](docs/embedded.md#recover-from-onboard-nor), run
+`just board c6 nor <port> reset` or `just board c6 nor <port> power` on a
+dedicated 4 MiB Pico. Both replace the firmware and partition table. In power
+mode, wait for the disconnect prompt before unplugging USB.
+
 For a direct connection, run `just live publisher` and, in a second shell,
 `just live zenoh 127.0.0.1:7447 tests/fixtures/device.cbor`. Open
 `http://127.0.0.1:8766/` for the [read-only Zenoh view](docs/quickstart.md#connect-to-a-zenoh-publisher).

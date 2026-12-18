@@ -10,9 +10,9 @@ mkdir -p "$CARGO_TARGET_DIR"
 chmod 700 "$CARGO_TARGET_DIR"
 binary=vertices-c6
 options=()
-if [[ ${1:-} == --usb-delivery ]]; then
+if [[ ${1:-} == --usb-delivery || ${1:-} == --nor-delivery ]]; then
     binary=c6-delivery
-    options=(--no-default-features --features usb-delivery)
+    options=(--no-default-features --features "${1#--}")
 fi
 wifi_file=${1:-.env}
 if [[ "$wifi_file" == .env && ! -f .env ]]; then

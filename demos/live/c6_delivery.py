@@ -1,6 +1,6 @@
 """Exercise the same journal firmware over native USB or CI pipes.
 
-The bench emulates the two device storage interfaces in a private directory.
+Use --nor for onboard persistence. Otherwise the bench emulates device storage.
 The device alone builds batches, signs, validates ACKs and advances its cursor.
 The receiver uses a separate directory and only sees the uploaded records.
 """
@@ -13,6 +13,8 @@ import struct
 import subprocess
 import tempfile
 import time
+
+from serial.tools import list_ports
 
 import c6
 from serve import Receiver
@@ -94,7 +96,8 @@ def read(stream, size, timeout=10):
     return bytes(data)
 
 
-def ready(rx, tx):
+def ready(rx, tx, nor=False):
+    marker = b"VX-NOR\n" if nor else b"VX-READY\n"
     # ROM logs can precede the firmware marker.
     for _ in range(10):
         tx.write(b"?")
@@ -105,30 +108,69 @@ def ready(rx, tx):
                 line += read(rx, 1, deadline - time.monotonic())
             except TimeoutError:
                 break
-            if line.endswith(b"VX-READY\n"):
+            if line.endswith(marker):
                 return
     raise TimeoutError("C6 did not enter USB delivery mode")
 
 
+def usb_identity(port):
+    for dev in list_ports.comports():
+        if dev.device == port and (dev.vid, dev.pid) == (0x303A, 0x1001) and dev.serial_number:
+            return dev.serial_number
+    raise ValueError("Expected the C6 native USB Serial/JTAG port with a serial number")
+
+
+def power_cycle(serial):
+    print("Stored 1–8. ACK withheld. Disconnect USB power now, wait 5 seconds, then reconnect.", flush=True)
+    disconnected = False
+    while True:
+        matches = [dev.device for dev in list_ports.comports()
+                   if (dev.vid, dev.pid, dev.serial_number) == (0x303A, 0x1001, serial)]
+        if not matches and not disconnected:
+            print("USB disconnected. Waiting for the same C6…", flush=True)
+            disconnected = True
+        if disconnected and len(matches) == 1:
+            return matches[0]
+        time.sleep(0.25)
+
+
+def frame(rx):
+    magic, op, index, size = struct.unpack(">4scBH", read(rx, 8))
+    if magic != b"VX01" or size > 4096:
+        raise ValueError("Invalid USB frame")
+    body = read(rx, size)
+    if op == b"X":
+        raise ValueError(f"Device refused recovery: {body!r}")
+    return op, index, body
+
+
 def run(args, folder):
     device = folder / "device"
-    device.mkdir()
+    if not args.nor:
+        device.mkdir()
     original = None
+    power_on = False
     for fresh in (True, False):
         receiver = Receiver(args.binary, folder, fresh)
         try:
             if receiver.next != (1 if fresh else 9):
                 raise ValueError("Receiver lost its committed range")
             with connection(args, fresh) as (rx, tx):
-                ready(rx, tx)
+                ready(rx, tx, args.nor)
                 tx.write(b"I" if fresh else b"O")
+                if args.nor and not fresh:
+                    op, index, reason = frame(rx)
+                    if op != b"B" or index or len(reason) != 2:
+                        raise ValueError("Missing reset cause")
+                    print(f"Reopened NOR journal, C6 reset cause 0x{reason[0]:02x}", flush=True)
+                    power_on = reason[1] == 1
+                    if power_on:
+                        print("C6 recorded power-on with the sealed batch pending.", flush=True)
+                    tx.write(b"+")
                 rows = []
                 retries = 0
                 while True:
-                    magic, op, index, size = struct.unpack(">4scBH", read(rx, 8))
-                    if magic != b"VX01" or size > 4096:
-                        raise ValueError("Invalid USB frame")
-                    body = read(rx, size)
+                    op, index, body = frame(rx)
                     reply = b""
                     if op == b"D":
                         seq, stamp, n = struct.unpack(">QQB", body[:17])
@@ -145,8 +187,9 @@ def run(args, folder):
                             raise ValueError("Receiver failed verification or duplicate detection")
                         if fresh:
                             original = upload
-                            print("Stored 1–8. Dropping ACK and resetting both endpoints.", flush=True)
-                            tx.write(b"!")
+                            if args.nor != "power":
+                                print("Stored 1–8. Dropping ACK and resetting both endpoints.", flush=True)
+                                tx.write(b"!")
                             break
                         # First return an invalid signature. Only a second identical
                         # retry is eligible to receive the actual signed receipt.
@@ -160,16 +203,32 @@ def run(args, folder):
                             raise ValueError("Device advanced before a valid ACK")
                         tx.write(b"+")
                         break
+                    elif args.nor:
+                        raise ValueError(f"Unexpected operation in NOR mode: {op!r}")
                     else:
                         reply = storage(device, op, index, body)
                     tx.write(b"+" + reply)
         finally:
             receiver.stop()
-    first, count, evidence_len = struct.unpack(">QHH", (device / "cursor").read_bytes()[16:28])
-    if (first, count, evidence_len) != (9, 0, 0):
-        raise ValueError("Device did not persist the acknowledgement")
+        if fresh and args.nor == "power":
+            args.port = power_cycle(args.serial)
+    if args.nor:
+        # The C6 resets again after reporting N. Check the persisted state on a new boot.
+        with connection(args, False) as (rx, tx):
+            ready(rx, tx, True)
+            tx.write(b"V")
+            if frame(rx) != (b"Q", 0, (9).to_bytes(8, "big")):
+                raise ValueError("Device did not persist the acknowledgement")
+            tx.write(b"+")
+            print("Reboot confirmed empty journal at sequence 9.")
+    else:
+        first, count, evidence_len = struct.unpack(">QHH", (device / "cursor").read_bytes()[16:28])
+        if (first, count, evidence_len) != (9, 0, 0):
+            raise ValueError("Device did not persist the acknowledgement")
     if len(list((folder / "archive").glob("*.batch"))) != 1:
         raise ValueError("Expected one durable batch")
+    if args.nor == "power" and not power_on:
+        raise ValueError("Delivery recovered but the C6 did not record power-on while pending")
     print("Verified identical retries, rejected forged ACK, next sequence 9.")
 
 
@@ -179,9 +238,19 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--native", help="Path to host build of the C6 fixture")
     mode.add_argument("--port", help="Flash and exercise an ESP32-C6 over native USB")
+    parser.add_argument("--nor", choices=["reset", "power"], help="Use onboard flash and replace the partition table")
     args = parser.parse_args()
+    if args.nor and not args.port:
+        parser.error("--nor requires --port")
     if args.port:
-        c6.flash(args.port, c6.ELF.with_name("c6-delivery"))
-    print("Native CI simulation" if args.native else "C6 USB fixture with host-backed storage")
+        partitions = None
+        if args.nor:
+            args.serial = usb_identity(args.port)
+            partitions = c6.ROOT / "platforms/embassy/esp32-c6-pico/nor.csv"
+        c6.flash(args.port, c6.ELF.with_name("c6-delivery"), partitions=partitions)
+    if args.nor:
+        print(f"C6 onboard NOR fixture ({args.nor})", flush=True)
+    else:
+        print("Native CI simulation" if args.native else "C6 USB fixture with host-backed storage")
     with tempfile.TemporaryDirectory() as folder:
         run(args, Path(folder))
