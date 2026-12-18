@@ -90,6 +90,8 @@ Stopping the supervisor with Ctrl-C clears the temporary partition and
 receiver state. Run `just test live` to drop the first receipt, restart both
 processes and check that readings 1–8 are stored once before 9 arrives. Run
 `just test recovery` for [flash fault injection](batch.md#power-loss-on-nor-flash).
+To repeat the lost receipt experiment on a Pico, follow the
+[onboard NOR power cut](embedded.md#recover-from-onboard-nor) walkthrough.
 
 ## Connect to a Zenoh publisher
 

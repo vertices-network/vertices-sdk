@@ -10,6 +10,8 @@ use vertices_crypto_portable::{PortableMlDsa65Signer, RamMode};
 use vertices_live_zenoh::{Frame, Sample, WIDTH};
 
 pub const ENROLLMENT: &[u8] = include_bytes!("../../../../tests/fixtures/device.cbor");
+#[cfg(feature = "nor-delivery")]
+pub mod nor;
 pub mod sntp;
 
 /// Write a delivery request over the C6 USB Serial/JTAG endpoint.

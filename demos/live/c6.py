@@ -18,7 +18,7 @@ SUBSCRIBER = TARGET / "debug/vertices-live-zenoh"
 PIN = ROOT / "tests/fixtures/device.cbor"
 
 
-def flash(port, image=None):
+def flash(port, image=None, *, partitions=None):
     image = image or ELF
     command = shutil.which("espflash")
     if not command:
@@ -26,6 +26,8 @@ def flash(port, image=None):
     if not image.is_file():
         raise ValueError("Run just board c6 build before flashing.")
     options = ["--skip-update-check", "--non-interactive", "--chip", "esp32c6", "--port", port]
+    if partitions is not None:
+        options.extend(["--partition-table", str(partitions)])
     print("Writing C6 demo firmware…", flush=True)
     subprocess.run([command, "flash", *options, "--flash-size", "4mb", str(image)], check=True)
 

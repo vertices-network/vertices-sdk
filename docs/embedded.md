@@ -161,9 +161,46 @@ just board c6 delivery /dev/cu.usbmodem14401
 
 The host originally timed out after reading the header for the first 256-byte journal slot. That body fills four 64-byte USB packets exactly. To end each transfer with a short packet before waiting for a reply, the [fixture](../platforms/embassy/esp32-c6-pico/src/lib.rs) now writes at most 63 bytes at a time. The host still reads exactly 256 bytes using the frame length. No padding enters the journal or the signed evidence.
 
-The test uses public keys and seeds from the demo. The harness must stay running across the reset. It removes its temporary files on exit. Host-backed storage exercises the recovery logic without a dedicated flash partition. Onboard NOR durability, power loss during a write and protection against cursor rollback require separate hardware tests.
+The test uses public keys and seeds from the demo. The harness must stay running across the reset. It removes its temporary files on exit. To keep the journal on the Pico itself, use the [onboard NOR test](#recover-from-onboard-nor).
 
 Run `just board c6 test` for the native simulation. CI runs the same firmware logic over pipes and restarts a process to model the board reset. To restore the Wi-Fi demo afterwards, run `just board c6 flash /dev/cu.usbmodem14401` with your configured Wi-Fi settings.
+
+## Recover from onboard NOR
+
+Can the Pico deliver exactly the same signed batch after losing power? The board stores readings, evidence and its sequence checkpoint on its own flash. The host runs the independent receiver and rejects any request to store or fetch device state over USB.
+
+**Use a dedicated 4 MiB ESP32-C6-Pico.** Both commands replace the firmware and [partition table](../platforms/embassy/esp32-c6-pico/nor.csv) and reserve the last 12 KiB for this test. Use the native USB Serial/JTAG port. Each command starts a new eight-reading experiment with public fixture keys. First try an automatic reset.
+
+```sh
+just board c6 nor /dev/cu.usbmodem14401 reset
+```
+
+For the physical test use USB as the only power source. Leave the host program running throughout.
+
+```sh
+just board c6 nor /dev/cu.usbmodem14401 power
+```
+
+1. **Wait for “Disconnect USB power now”.** The receiver has synced readings 1–8 and stopped. The Pico is waiting for the missing receipt. All flash writes for the sealed batch have finished.
+2. **Unplug the board for five seconds**, then reconnect it. The harness waits for the same USB serial number. The Pico records a power-on with a sealed batch pending before opening the serial connection can reset it again.
+3. **Watch the retry.** The restarted receiver must recognize both retries as duplicates of the original upload. The first gets a forged signature. Only the valid receipt retires the batch.
+4. **Check the final reboot.** Expect `Reboot confirmed empty journal at sequence 9.` The receiver must have exactly one batch. The harness deletes the temporary archive on exit.
+
+### What survives on the Pico?
+
+| Start | Size | What the board writes |
+| --- | ---: | --- |
+| `0x3fd000` | 4 KiB | Exact sealed evidence, including both signatures |
+| `0x3fe000` | 4 KiB | Sixteen 256-byte slots, eight used here |
+| `0x3ff000` | 4 KiB | Up to 31 checkpoint records and a separate power-on marker |
+
+The [board adapter](../platforms/embassy/esp32-c6-pico/src/nor.rs) bounds the [NOR journal](batch.md#power-loss-on-nor-flash) to the first two sectors. The third sector holds an append-only log. Each 128-byte record includes the cursor and a SHA-256 checksum. The board programs the commit word last. A torn write consumes a slot without replacing the prior checkpoint. A committed record with a bad checksum stops recovery.
+
+One run uses 11 records, from initial provisioning through eight appends, sealing and acknowledgement. Retiring the batch advances the cursor without scrubbing old bytes. A new run accepts erased storage or a completed fixture at sequence 9. It refuses to overwrite a pending batch. If the harness stops early, preserve the flash for inspection before reprovisioning. Reopening never initializes a missing checkpoint.
+
+This bounded test log stops when full. Its checksum cannot prevent deliberate rollback of the chip. For deployment, use an [independently protected cursor](storage.md#separate-readings-from-security-state). The physical test cuts power while awaiting a receipt. Run `just board c6 test` for simulated cuts during checkpoint writes and `just test recovery` for journal fault injection.
+
+**Board result, 18 December 2026.** The automated reset run passed on an ESP32-C6-Pico revision 0.2 with 4 MiB flash. Direct readback showed eight readings, 3,527 bytes of sealed evidence and a final checkpoint at sequence 9.
 
 ## Direct Zenoh telemetry
 

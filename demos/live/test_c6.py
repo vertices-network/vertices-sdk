@@ -2,15 +2,38 @@
 from contextlib import redirect_stdout
 import io
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import c6
+import c6_delivery
 import c6_wifi
 
 
 class C6Test(unittest.TestCase):
+    def test_power_cycle_requires_departure_and_same_usb_identity(self):
+        board = SimpleNamespace(vid=0x303A, pid=0x1001, device="old", serial_number="A")
+        other = SimpleNamespace(vid=0x303A, pid=0x1001, device="old", serial_number="B")
+        returned = SimpleNamespace(vid=0x303A, pid=0x1001, device="new", serial_number="A")
+        with patch("c6_delivery.list_ports.comports",
+                   side_effect=[[board], [board], [], [other], [other, returned]]), \
+                patch("c6_delivery.time.sleep"), redirect_stdout(io.StringIO()):
+            serial = c6_delivery.usb_identity("old")
+            self.assertEqual(c6_delivery.power_cycle(serial), "new")
+
+    def test_nor_does_not_service_host_storage_requests(self):
+        args = SimpleNamespace(nor="reset", binary="receiver", native=None)
+        with tempfile.TemporaryDirectory() as folder, patch("c6_delivery.Receiver") as receiver, \
+                patch("c6_delivery.connection") as connection, patch("c6_delivery.ready"), \
+                patch("c6_delivery.frame", return_value=(b"w", 0, bytes(256))):
+            connection.return_value.__enter__.return_value = (None, io.BytesIO())
+            receiver.return_value.next = 1
+            with self.assertRaisesRegex(ValueError, "Unexpected operation in NOR mode"):
+                c6_delivery.run(args, Path(folder))
+            self.assertFalse((Path(folder) / "device").exists())
+
     def test_build_settings(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / ".envrc"
