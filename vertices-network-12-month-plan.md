@@ -10,7 +10,7 @@ The [ESP32-C6 demo](docs/embedded.md#esp32-c6-pico-live-demo) signs synthetic ba
 
 The [host receiver](docs/publication.md#when-can-the-device-delete-a-batch) archives verified batches and signs Ed25519 receipts. The POSIX process test drops a receipt and restarts both sides. The read-only Zenoh viewer does not acknowledge delivery.
 
-The [USB delivery fixture](docs/embedded.md#recover-a-batch-over-usb) exercises the journal with host-backed storage. Record a board run separately from the native simulation. Onboard flash recovery and physical power cuts remain open.
+The [USB delivery fixture](docs/embedded.md#recover-a-batch-over-usb) passed on an ESP32-C6-Pico with host-backed storage on 18 December 2026. After a software reset and receiver restart, the board retried identical evidence, rejected a forged receipt and resumed at sequence 9. Onboard flash recovery and physical power cuts remain open.
 
 ## Priorities
 

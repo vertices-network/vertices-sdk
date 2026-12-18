@@ -12,6 +12,24 @@ use vertices_live_zenoh::{Frame, Sample, WIDTH};
 pub const ENROLLMENT: &[u8] = include_bytes!("../../../../tests/fixtures/device.cbor");
 pub mod sntp;
 
+/// Write a delivery request over the C6 USB Serial/JTAG endpoint.
+/// A full 64-byte packet can leave the host waiting for more bytes while the
+/// board waits for a reply. Use short packets even for 256-byte journal slots.
+pub fn write_usb_frame<E>(
+    op: u8,
+    slot: u8,
+    body: &[u8],
+    mut write: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<(), E> {
+    const MAX_PACKET: usize = 64;
+    let [hi, lo] = u16::try_from(body.len()).unwrap().to_be_bytes();
+    write(&[b'V', b'X', b'0', b'1', op, slot, hi, lo])?;
+    for packet in body.chunks(MAX_PACKET - 1) {
+        write(packet)?;
+    }
+    Ok(())
+}
+
 /// Reply to a versioned LAN probe, echoing only the eight-byte request ID.
 /// The host learns the address from the datagram source, never the payload.
 pub fn discovery_reply(query: &[u8], ready: bool) -> Option<[u8; 17]> {
@@ -74,6 +92,30 @@ mod tests {
     use super::*;
     use vertices_live_view::{Reading, verified_batch};
     use vertices_live_zenoh::Message;
+
+    #[test]
+    fn usb_request_delivers_the_entire_frame_before_waiting_for_a_reply() {
+        let body: [u8; MAX_EVIDENCE_BYTES] = core::array::from_fn(|i| i as u8);
+        for len in [0, 1, 63, 64, 65, 128, 255, 256, 257, MAX_EVIDENCE_BYTES] {
+            let mut frame = [0; 8 + MAX_EVIDENCE_BYTES];
+            let mut sent = 0;
+            let mut delivered = 0;
+            write_usb_frame(b'w', 3, &body[..len], |write| {
+                frame[sent..sent + write.len()].copy_from_slice(write);
+                sent += write.len();
+                // Model a host that only releases buffered data on a short packet.
+                if write.len() % 64 != 0 {
+                    delivered = sent;
+                }
+                Ok::<_, ()>(())
+            })
+            .unwrap();
+            assert_eq!(delivered, 8 + len, "body length {len}");
+            assert_eq!(&frame[..6], b"VX01w\x03");
+            assert_eq!(&frame[6..8], &(len as u16).to_be_bytes());
+            assert_eq!(&frame[8..delivered], &body[..len]);
+        }
+    }
 
     #[test]
     fn discovery_matches_version_length_and_nonce() {
