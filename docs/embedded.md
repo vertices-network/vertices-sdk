@@ -157,6 +157,10 @@ just board c6 delivery /dev/cu.usbmodem14401
 3. The board reopens its journal and resends the original bytes. The receiver recognizes the duplicate. The test returns a forged signature first. The board must send the same bytes again.
 4. Only the valid signed receipt retires the batch. Expect **one archived batch** and **next sequence 9**.
 
+**Board result, 18 December 2026.** An ESP32-C6-Pico (revision 0.2, 4 MB flash) connected to macOS over native USB passed this test. The receiver kept one batch across the restart and recognized both retries as duplicates. The board rejected the forged receipt and advanced to sequence 9 after the valid one.
+
+The host originally timed out after reading the header for the first 256-byte journal slot. That body fills four 64-byte USB packets exactly. To end each transfer with a short packet before waiting for a reply, the [fixture](../platforms/embassy/esp32-c6-pico/src/lib.rs) now writes at most 63 bytes at a time. The host still reads exactly 256 bytes using the frame length. No padding enters the journal or the signed evidence.
+
 The test uses public keys and seeds from the demo. The harness must stay running across the reset. It removes its temporary files on exit. Host-backed storage exercises the recovery logic without a dedicated flash partition. Onboard NOR durability, power loss during a write and protection against cursor rollback require separate hardware tests.
 
 Run `just board c6 test` for the native simulation. CI runs the same firmware logic over pipes and restarts a process to model the board reset. To restore the Wi-Fi demo afterwards, run `just board c6 flash /dev/cu.usbmodem14401` with your configured Wi-Fi settings.

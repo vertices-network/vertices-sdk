@@ -4,7 +4,7 @@
 //! The bench supplies opaque storage over USB and runs an independent receiver.
 //! A native build uses the same protocol over stdin/stdout for CI.
 use core::cell::RefCell;
-use vertices_c6::{ENROLLMENT, sample};
+use vertices_c6::{ENROLLMENT, sample, write_usb_frame};
 use vertices_core::{
     PayloadCodec,
     batch::{Leaf, MAX_EVIDENCE_BYTES},
@@ -62,16 +62,10 @@ fn read(port: &mut Port) -> u8 {
 
 struct Link(RefCell<Port>);
 impl Link {
-    // VX01, operation, slot, big-endian body length and exact body.
     // Wait for storage sync before allowing the journal to advance.
     fn exchange(&self, op: u8, slot: u8, body: &[u8], reply: &mut [u8]) -> Result<(), Error> {
         let mut io = self.0.borrow_mut();
-        let [hi, lo] = (body.len() as u16).to_be_bytes();
-        io.write(&[b'V', b'X', b'0', b'1', op, slot, hi, lo])
-            .map_err(|_| Error::Storage)?;
-        if !body.is_empty() {
-            io.write(body).map_err(|_| Error::Storage)?;
-        }
+        write_usb_frame(op, slot, body, |packet| io.write(packet)).map_err(|_| Error::Storage)?;
         match read(&mut io) {
             b'+' => (),
             b'!' if op == b'U' => {
